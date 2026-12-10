@@ -226,6 +226,8 @@
       <p class="hint" id="hintText">Tocca un giorno per cambiare il turno. Si salva in automatico.</p>
 
       <button class="btn btn-ghost btn-lock" id="lockBtn">🔓 Blocca modifiche</button>
+      <button class="btn btn-primary" id="pdfBtn" style="width:100%;margin-top:10px;">📥 Leggi i turni dal PDF dell'azienda</button>
+      <input type="file" id="pdfFile" accept="application/pdf,.pdf,image/*" hidden>
 
       <div class="actions">
         <button class="btn btn-ghost" id="clearBtn">🗑 Svuota mese</button>
@@ -312,6 +314,7 @@
       btn.classList.toggle('on', locked);
       $('clearBtn').disabled = locked;
       $('restoreBtn').disabled = locked;
+      $('pdfBtn').disabled = locked;
       $('calendarGrid').classList.toggle('locked', locked);
       $('hintText').textContent = locked
         ? 'Modifiche bloccate. Sblocca con il lucchetto per cambiare i turni.'
@@ -607,6 +610,37 @@
         toast('File di backup non valido');
       }
       e.target.value = '';
+    });
+
+    // --- Leggi i turni dal PDF dell'azienda (tutto sul telefono, il file non viene inviato a nessuno) ---
+    window.Turni = {
+      MONTHS,
+      toast,
+      stato: () => ({ dipendente: currentEmployee, anno: viewYear, mese: viewMonth, bloccato: locked }),
+      turniDi: (emp, y, m) => Array.isArray(db[`${emp}|${y}|${m + 1}`]) ? db[`${emp}|${y}|${m + 1}`] : null,
+      salva(emp, y, m, arr) {
+        db[`${emp}|${y}|${m + 1}`] = arr.slice();
+        persist();
+        viewYear = y; viewMonth = m;
+        load();
+      }
+    };
+    $('pdfBtn').addEventListener('click', () => {
+      if (!currentEmployee) return;
+      if (locked) { toast('🔒 Sblocca prima con il lucchetto'); return; }
+      $('pdfFile').click();
+    });
+    $('pdfFile').addEventListener('change', async e => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const m = await import('./importa.js');
+        await m.apri(file);
+      } catch (err) {
+        console.error(err);
+        toast('Lettura non riuscita: riprova con internet attivo');
+      }
     });
 
     // Avvio
