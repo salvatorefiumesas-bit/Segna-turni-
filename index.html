@@ -615,6 +615,7 @@
     // --- Leggi i turni dal PDF dell'azienda (tutto sul telefono, il file non viene inviato a nessuno) ---
     window.Turni = {
       MONTHS,
+      dipendenti: employeesList,
       toast,
       stato: () => ({ dipendente: currentEmployee, anno: viewYear, mese: viewMonth, bloccato: locked }),
       turniDi: (emp, y, m) => Array.isArray(db[`${emp}|${y}|${m + 1}`]) ? db[`${emp}|${y}|${m + 1}`] : null,

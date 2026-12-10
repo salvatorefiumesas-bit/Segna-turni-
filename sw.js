@@ -1,6 +1,6 @@
 // Service worker: permette all'app di funzionare anche offline.
 // Quando modifichi i file, cambia il numero di versione qui sotto.
-const CACHE = 'turni-v3';
+const CACHE = 'turni-v4';
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 const LOCAL = [
   './',
@@ -12,6 +12,7 @@ const LOCAL = [
   './apple-touch-icon.png',
   './lettore.js',
   './importa.js',
+  './ocr.js',
   './lib/pdf.min.mjs',
   './lib/pdf.worker.min.mjs'
 ];

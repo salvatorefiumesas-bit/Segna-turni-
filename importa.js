@@ -18,6 +18,9 @@ const css = `
 .imp .riga{display:flex;align-items:center;gap:10px;padding:6px 8px;border:2px solid var(--border);border-radius:14px;background:var(--soft);cursor:pointer;text-align:left;color:inherit;font:inherit}
 .imp .riga.scelta{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.2)}
 .imp .riga canvas{height:30px;width:auto;max-width:42%;border-radius:6px;flex:none;background:#fff}
+.imp .riga .nome{flex:none;width:36%;font-weight:800;font-size:.92rem;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.imp .riga .nome.nuovo{color:var(--muted)}
+.imp .link{background:none;border:none;color:var(--primary);font:inherit;font-weight:700;font-size:.88rem;padding:10px 2px;cursor:pointer}
 .imp .striscia{display:grid;grid-template-columns:repeat(31,1fr);gap:1px;flex:1;min-width:0}
 .imp .striscia i{height:14px;border-radius:2px}
 .imp .mese{display:grid;grid-template-columns:1fr 110px;gap:8px}
@@ -110,13 +113,67 @@ export async function apri(file) {
   // righe con immagine del nome e firma
   const righe = ris.righe.map((r, i) => {
     const img = ritaglio(tela, r.nomeQ, 60);
-    return { i, img, firma: firma(img), turni: r.celle.map(c => c.turno), dubbi: r.celle.map(c => !c.sicuro || c.turno === '?') };
+    return { i, img, firma: firma(img), nome: null, testo: '', turni: r.celle.map(c => c.turno), dubbi: r.celle.map(c => !c.sicuro || c.turno === '?') };
   });
 
-  // quale riga è del dipendente scelto? prima per somiglianza col nome del mese scorso, poi per posizione
+  // leggo le scritte: nomi e mese (se il lettore non è disponibile, restano le immagini)
+  let meseLetto = null, ocr = null, nomiLetti = null, nomiCompleti = true;
+  let attesa = box.querySelector('.attesa');
+  const scrivi = t => { if (attesa) attesa.lastChild.textContent = t; };
+  const avanz = (st, p) => {
+    if (/loading/.test(st)) scrivi(`Preparo il lettore delle scritte… ${Math.round(p * 100)}%`);
+    else if (st === 'nomi') scrivi(`Leggo i nomi… ${Math.round(p * 100)}%`);
+  };
+  const applicaNomi = () => nomiLetti.forEach((n, i) => {
+    righe[i].nome = n.nome; righe[i].quanto = n.quanto;
+    // testo letto ma non nell'elenco: lo scrivo solo se è proprio un nome nuovo (es. "GAS");
+    // se somiglia a un nome dell'elenco ma non ne sono sicuro, mostro l'immagine originale
+    const t = ocr.pulisci(n.testo);
+    const vicino = Math.max(0, ...(T.dipendenti || []).map(d => ocr.somiglia(t, d)));
+    righe[i].testo = !n.nome && n.conf >= 60 && t.replace(/ /g, '').length >= 2 && vicino < 0.6 ? t : '';
+  });
+  try {
+    scrivi('Leggo i nomi e il mese… (la prima volta scarico il lettore, circa 5 MB)');
+    ocr = await import('./ocr.js');
+    // al massimo 90 secondi: se il telefono è lento o senza internet vado avanti senza
+    let scaduto = false;
+    const limite = new Promise((_, no) => setTimeout(() => { scaduto = true; no(new Error('tempo')); }, 90000));
+    await Promise.race([limite, (async () => {
+      const r = await ocr.leggiNomi(tela, ris.righe, T.dipendenti || [], avanz, stato.dipendente);
+      if (scaduto) return;
+      nomiLetti = r.nomi; nomiCompleti = r.completo;
+      applicaNomi();
+      scrivi('Leggo il mese…');
+      const m = await ocr.leggiMese(tela, ris, avanz);
+      if (!scaduto) meseLetto = m;
+    })()]);
+  } catch (e) {
+    console.warn('lettore scritte non disponibile', e);
+    if (ocr) ocr.azzera();
+    nomiCompleti = true;
+  }
+  // gli altri nomi li rileggo con calma solo quando servono ("Mostra tutti i nomi")
+  async function completaNomi() {
+    if (nomiCompleti || !ocr || !nomiLetti) return;
+    box.innerHTML = '';
+    box.append(el('div', { class: 'attesa' }, el('div', { class: 'ruota' }), 'Leggo tutti i nomi…'));
+    attesa = box.querySelector('.attesa');
+    try { await ocr.miglioraNomi(tela, ris.righe, nomiLetti, T.dipendenti || [], avanz); applicaNomi(); } catch (e) { console.warn(e); }
+    nomiCompleti = true;
+  }
+
+  // quale riga è del dipendente scelto?
+  // 1) dal nome letto sul foglio  2) dalla forma del nome dell'ultima volta  3) dalla stessa posizione
   const firme = leggiFirme(), mia = firme[stato.dipendente];
-  let scelta = -1, motivo = '';
-  if (mia && mia.firma) {
+  let scelta = -1, motivo = '', trovatoDalNome = false;
+  const conNome = righe.filter(r => r.nome === stato.dipendente);
+  if (conNome.length === 1) { scelta = conNome[0].i; trovatoDalNome = true; }
+  else if (conNome.length > 1) {
+    const best = conNome.sort((a, b) => b.quanto - a.quanto);
+    if (best[0].quanto - best[1].quanto >= 0.1) { scelta = best[0].i; trovatoDalNome = true; }
+  }
+  let tutti = !trovatoDalNome; // mostro solo la riga del dipendente, finché non chiede di vederle tutte
+  if (scelta < 0 && mia && mia.firma) {
     // la più simile, solo se è chiaramente più simile delle altre
     const s = righe.map(r => somiglianza(r.firma, mia.firma));
     const ord = [...s].sort((a, b) => b - a);
@@ -125,10 +182,18 @@ export async function apri(file) {
   }
   if (scelta < 0 && mia && mia.indice < righe.length) { scelta = mia.indice; motivo = 'Ho scelto la stessa posizione dell\'ultima volta: controlla il nome.'; }
 
-  // mese: quello aperto nell'app, ma se i giorni non tornano provo il mese dopo
-  let anno = stato.anno, mese = stato.mese;
+  // mese: quello letto sul foglio; se non si legge, quello aperto nell'app (o il dopo, se i giorni non tornano)
+  let anno = stato.anno, mese = stato.mese, meseDalFoglio = false;
   const giorniDi = (a, m) => new Date(a, m + 1, 0).getDate();
-  if (giorniDi(anno, mese) !== ris.giorni) {
+  if (meseLetto && meseLetto.mese >= 0) {
+    mese = meseLetto.mese; meseDalFoglio = true;
+    if (meseLetto.anno) anno = meseLetto.anno;
+    else {
+      // anno: quello che rende il mese più vicino a quello aperto nell'app
+      const oggi = stato.anno * 12 + stato.mese;
+      anno = [stato.anno - 1, stato.anno, stato.anno + 1].sort((a, b) => Math.abs(a * 12 + mese - oggi) - Math.abs(b * 12 + mese - oggi))[0];
+    }
+  } else if (giorniDi(anno, mese) !== ris.giorni) {
     const a2 = mese === 11 ? anno + 1 : anno, m2 = (mese + 1) % 12;
     if (giorniDi(a2, m2) === ris.giorni) { anno = a2; mese = m2; }
   }
@@ -138,21 +203,35 @@ export async function apri(file) {
     box.innerHTML = '';
     box.append(
       el('h2', {}, '📥 Turni dal PDF'),
-      el('p', { class: 'sotto' }, `Ho trovato ${righe.length} dipendenti e ${ris.giorni} giorni. Niente viene salvato finché non premi "Salva".`),
-      el('div', { class: 'passo' }, `1 · Tocca la riga di ${stato.dipendente}`));
-    if (motivo && scelta >= 0) box.append(el('div', { class: 'info', style: 'margin:0 0 8px' }, motivo));
-    const lista = el('div', { class: 'righe' });
-    for (const r of righe) {
-      const b = el('button', { class: 'riga' + (r.i === scelta ? ' scelta' : ''), onclick: () => { scelta = r.i; motivo = ''; correzioni = {}; disegna(); } });
+      el('p', { class: 'sotto' }, `Ho trovato ${righe.length} dipendenti e ${ris.giorni} giorni. Niente viene salvato finché non premi "Salva".`));
+    const etichetta = r => {
+      if (r.nome) return el('span', { class: 'nome' }, r.nome);
+      if (r.testo) return el('span', { class: 'nome nuovo' }, r.testo);
       const copia = el('canvas'); copia.width = r.img.width; copia.height = r.img.height; copia.getContext('2d').drawImage(r.img, 0, 0);
-      b.append(copia, el('div', { class: 'striscia' }, r.turni.map(t => el('i', { style: `background:${COLORI[t] || COLORI['']}` }))));
-      lista.append(b);
+      return copia;
+    };
+    const rigaBottone = r => {
+      const b = el('button', { class: 'riga' + (r.i === scelta ? ' scelta' : ''), onclick: () => { scelta = r.i; motivo = ''; correzioni = {}; tutti = false; trovatoDalNome = false; disegna(); } });
+      b.append(etichetta(r), el('div', { class: 'striscia' }, r.turni.map(t => el('i', { style: `background:${COLORI[t] || COLORI['']}` }))));
+      return b;
+    };
+    if (!tutti && scelta >= 0) {
+      // solo la riga del dipendente scelto
+      box.append(el('div', { class: 'passo' }, trovatoDalNome ? `1 · Ho trovato ${stato.dipendente} nel foglio` : `1 · La riga di ${stato.dipendente}`));
+      box.append(el('div', { class: 'righe' }, rigaBottone(righe[scelta])));
+      box.append(el('button', { class: 'link', onclick: async () => { await completaNomi(); tutti = true; disegna(); } }, 'Non è questa? Mostra tutti i nomi'));
+    } else {
+      box.append(el('div', { class: 'passo' }, `1 · Tocca la riga di ${stato.dipendente}`));
+      if (motivo && scelta >= 0) box.append(el('div', { class: 'info', style: 'margin:0 0 8px' }, motivo));
+      else if (scelta < 0 && righe.some(r => r.nome)) box.append(el('div', { class: 'info', style: 'margin:0 0 8px' }, `Non ho trovato ${stato.dipendente} tra i nomi letti: tocca la tua riga.`));
+      const lista = el('div', { class: 'righe' });
+      for (const r of righe) lista.append(rigaBottone(r));
+      box.append(lista);
+      if (scelta >= 0) setTimeout(() => { const s = lista.querySelector('.scelta'); if (s) s.scrollIntoView({ block: 'nearest' }); }, 0);
     }
-    box.append(lista);
-    if (scelta >= 0) setTimeout(() => { const s = lista.querySelector('.scelta'); if (s) s.scrollIntoView({ block: 'nearest' }); }, 0);
 
     // mese
-    box.append(el('div', { class: 'passo' }, '2 · Di che mese è il foglio?'));
+    box.append(el('div', { class: 'passo' }, meseDalFoglio ? '2 · Mese letto dal foglio (puoi cambiarlo)' : '2 · Di che mese è il foglio?'));
     const selMese = el('select', { onchange: e => { mese = +e.target.value; disegna(); } },
       T.MONTHS.map((n, i) => { const o = el('option', { value: i }, n); if (i === mese) o.selected = true; return o; }));
     const inAnno = el('input', { type: 'number', min: 2020, max: 2100, value: anno, inputmode: 'numeric', onchange: e => { anno = +e.target.value || anno; disegna(); } });
