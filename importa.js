@@ -281,6 +281,24 @@ export async function apri(file) {
           const daSalvare = nuovi.map(t => t === '?' ? '' : t);
           const f = leggiFirme(); f[stato.dipendente] = { firma: r.firma, indice: scelta }; localStorage.setItem(FIRME, JSON.stringify(f));
           T.salva(stato.dipendente, anno, mese, daSalvare);
+          // tutto il foglio (tutti i colleghi) per la scheda "Squadra"
+          if (T.salvaSquadra) {
+            const aMese = anno, mMese = mese, mia = scelta;
+            const foglio = () => righe.map((x, i) => {
+              const io = i === mia;
+              const nome = io ? stato.dipendente : (x.nome && x.nome !== stato.dipendente ? x.nome : null);
+              const o = { nome, testo: io || nome ? '' : (x.testo || ''), turni: io ? daSalvare.slice() : x.turni.map(t => t === '?' ? '' : (t || '')) };
+              if (!nome && !o.testo) { try { o.img = x.img.toDataURL('image/jpeg', 0.6); } catch (e) {} }
+              return o;
+            });
+            T.salvaSquadra(aMese, mMese, foglio());
+            // i nomi non ancora letti li leggo con calma dopo, senza far aspettare
+            if (!nomiCompleti && ocr && nomiLetti) {
+              ocr.miglioraNomi(tela, ris.righe, nomiLetti, T.dipendenti || [], () => {})
+                .then(() => { applicaNomi(); nomiCompleti = true; T.salvaSquadra(aMese, mMese, foglio()); })
+                .catch(e => console.warn(e));
+            }
+          }
           chiudi();
           T.toast(`✓ Turni di ${T.MONTHS[mese]} salvati`);
         }
