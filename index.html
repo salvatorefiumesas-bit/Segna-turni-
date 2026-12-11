@@ -30,6 +30,7 @@
       --n-bg: #d1fae5; --n-fg: #047857; --n-dot: #10b981;
       --f-bg: #fee2e2; --f-fg: #b91c1c; --f-dot: #ef4444;
       --r-bg: #dbeafe; --r-fg: #1d4ed8; --r-dot: #3b82f6;
+      --p-bg: #ede9fe; --p-fg: #6d28d9; --p-dot: #8b5cf6;
       --shadow: 0 10px 30px -14px rgba(79,70,229,.28);
       --menu-h: 66px;
       --curva: cubic-bezier(.22,.8,.24,1);
@@ -47,6 +48,7 @@
         --n-bg: #0b3a2c; --n-fg: #34d399;
         --f-bg: #3f1618; --f-fg: #f87171;
         --r-bg: #14284f; --r-fg: #60a5fa;
+        --p-bg: #2e1a5c; --p-fg: #c4b5fd;
         --shadow: 0 10px 30px -14px rgba(0,0,0,.7);
       }
     }
@@ -107,6 +109,7 @@
     .settimana .t { font-size: .62rem; font-weight: 800; min-height: .8em; }
     .settimana .M .t { color: var(--m-fg); } .settimana .N .t { color: var(--n-fg); }
     .settimana .F .t { color: var(--f-fg); } .settimana .R .t { color: var(--r-fg); }
+    .settimana .P .t { color: var(--p-fg); }
     .settimana button.sel { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 3px rgba(79,70,229,.18); }
     .settimana button.oggi .n { color: var(--primary); }
 
@@ -116,6 +119,7 @@
     .sq-tu.N { background: linear-gradient(135deg, #312e81, #4f46e5); }
     .sq-tu.F { background: linear-gradient(135deg, #ef4444, #be123c); }
     .sq-tu.R { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+    .sq-tu.P { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
     .sq-tu .etich { font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
     .sq-tu .turno { font-size: 1.3rem; font-weight: 800; margin-top: 2px; }
     .sq-tu .con { margin-top: 8px; font-size: .9rem; line-height: 1.45; }
@@ -198,7 +202,7 @@
     }
     .icon-btn:active { transform: scale(.9); }
 
-    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; flex: none; }
+    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; flex: none; }
     .stat { border-radius: 14px; padding: 6px 2px; text-align: center; }
     .stat .num { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
     .stat .lbl { font-size: .6rem; font-weight: 700; opacity: .85; }
@@ -206,6 +210,7 @@
     .stat.N { background: var(--n-bg); color: var(--n-fg); }
     .stat.F { background: var(--f-bg); color: var(--f-fg); }
     .stat.R { background: var(--r-bg); color: var(--r-fg); }
+    .stat.P { background: var(--p-bg); color: var(--p-fg); }
 
     .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
     .weekdays { margin-bottom: 5px; flex: none; }
@@ -231,6 +236,8 @@
     .day.N { background: var(--n-bg); color: var(--n-fg); }
     .day.F { background: var(--f-bg); color: var(--f-fg); }
     .day.R { background: var(--r-bg); color: var(--r-fg); }
+    .day.P { background: var(--p-bg); color: var(--p-fg); }
+    .day.P .c { font-size: .88rem; letter-spacing: -.02em; }
     .day.today { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.22); }
     .grid.locked .day { cursor: not-allowed; }
     .grid.locked .day:active { transform: none; }
@@ -379,6 +386,7 @@
                   <div class="stat N"><div class="num" id="countN">0</div><div class="lbl">Notti</div></div>
                   <div class="stat F"><div class="num" id="countF">0</div><div class="lbl">Feste</div></div>
                   <div class="stat R"><div class="num" id="countR">0</div><div class="lbl">Riposi</div></div>
+                  <div class="stat P"><div class="num" id="countP">0</div><div class="lbl">104</div></div>
                 </div>
 
                 <div class="griglia-box">
@@ -393,6 +401,7 @@
                   <span><i class="dot" style="background:var(--n-dot)"></i>Notte</span>
                   <span><i class="dot" style="background:var(--f-dot)"></i>Festa</span>
                   <span><i class="dot" style="background:var(--r-dot)"></i>Riposo</span>
+                  <span><i class="dot" style="background:var(--p-dot)"></i>104</span>
                 </div>
                 <p class="hint" id="hintText">Tocca un giorno per cambiare il turno.</p>
               </div>
@@ -502,7 +511,9 @@
     ];
     const MONTHS = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
     // Ciclo al tocco: vuoto -> M -> N -> F -> R -> vuoto
-    const CYCLE = ['', 'M', 'N', 'F', 'R'];
+    const CYCLE = ['', 'M', 'N', 'F', 'R', '104'];
+    // "104" (permesso legge 104): solo a mano, non e' mai nel PDF. Nel CSS una classe non puo' iniziare con un numero: uso P
+    const CL = t => t === '104' ? 'P' : t;
 
     const now = new Date();
     let viewYear = now.getFullYear();
@@ -705,12 +716,12 @@
 
       const t = new Date();
       const isThisMonth = t.getFullYear() === viewYear && t.getMonth() === viewMonth;
-      const counts = { M: 0, N: 0, F: 0, R: 0 };
+      const counts = { M: 0, N: 0, F: 0, R: 0, '104': 0 };
 
       currentShifts.forEach((shift, i) => {
         if (shift) counts[shift]++;
         const box = document.createElement('div');
-        box.className = 'day' + (shift ? ' ' + shift : '') + (isThisMonth && t.getDate() === i + 1 ? ' today' : '');
+        box.className = 'day' + (shift ? ' ' + CL(shift) : '') + (isThisMonth && t.getDate() === i + 1 ? ' today' : '');
         box.innerHTML = `<div class="d">${i + 1}</div><div class="c">${shift || '·'}</div>`;
         box.addEventListener('click', () => {
           if (locked) { toast('🔒 Modifiche bloccate'); return; }
@@ -725,6 +736,7 @@
       $('countN').textContent = counts.N;
       $('countF').textContent = counts.F;
       $('countR').textContent = counts.R;
+      $('countP').textContent = counts['104'];
       // le settimane riempiono lo spazio libero (senza diventare enormi sugli schermi alti)
       const settimane = Math.ceil((offset + total) / 7);
       grid.style.gridTemplateRows = `repeat(${settimane}, minmax(0, 1fr))`;
@@ -770,8 +782,8 @@
     // due sedi nello stesso foglio: nella scheda Squadra vedo solo i colleghi della mia sede
     const STAFFETTA = new Set(["MARZANO", "DE CICCO", "PICCOLO", "GUARRACINO", "PENNACCHIO", "DELLA VOLPE", "COSTABILE L."]);
     const sedeDi = nome => STAFFETTA.has(nome) ? 'Staffetta' : 'San Giovanni';
-    const NOMI_T = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo' };
-    const ICONE_T = { M: '🌅', N: '🌙', F: '🎉', R: '😴' };
+    const NOMI_T = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104' };
+    const ICONE_T = { M: '🌅', N: '🌙', F: '🎉', R: '😴', '104': '💜' };
     const mezzanotte = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
     let sqData = mezzanotte(new Date());
     const chiaveFoglio = d => `${d.getFullYear()}|${d.getMonth() + 1}`;
@@ -815,7 +827,7 @@
       ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].forEach((g, k) => {
         const x = new Date(lun); x.setDate(lun.getDate() + k);
         const t = mioTurno(x);
-        const b = nodo('button', [t, uguale(x, d) ? 'sel' : '', uguale(x, oggi) ? 'oggi' : ''].filter(Boolean).join(' '));
+        const b = nodo('button', [CL(t), uguale(x, d) ? 'sel' : '', uguale(x, oggi) ? 'oggi' : ''].filter(Boolean).join(' '));
         b.append(nodo('span', 'g', g), nodo('span', 'n', String(x.getDate())), nodo('span', 't', t));
         b.setAttribute('aria-label', x.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }) + (t ? ', ' + NOMI_T[t] : ''));
         b.addEventListener('click', () => vaiAlGiorno(x));
@@ -842,7 +854,7 @@
       const nomeDi = r => r.nome || r.testo || '';
 
       // il mio turno e chi c'è con me
-      const tu = nodo('div', 'sq-tu' + (mio ? ' ' + mio : ''));
+      const tu = nodo('div', 'sq-tu' + (mio ? ' ' + CL(mio) : ''));
       tu.append(nodo('div', 'etich', `Il tuo turno · ${miaSede}`),nodo('div', 'turno', mio ? `${ICONE_T[mio]} ${NOMI_T[mio]}` : 'Nessun turno segnato'));
       if (f && (mio === 'M' || mio === 'N')) {
         const con = nodo('div', 'con');
@@ -850,7 +862,7 @@
         if (nomi.length) { con.append('Con te: '); con.append(nodo('b', '', nomi.join(', '))); }
         else con.textContent = 'Nessun collega in turno con te.';
         tu.append(con);
-      } else if (mio === 'F' || mio === 'R') tu.append(nodo('div', 'con', 'Giorno libero: goditelo!'));
+      } else if (mio === 'F' || mio === 'R' || mio === '104') tu.append(nodo('div', 'con', 'Giorno libero: goditelo!'));
       corpo.append(tu);
 
       if (!f) {
@@ -987,13 +999,13 @@
       doc.setTextColor(110);
       doc.text(monthLabel, 14, 28);
 
-      const c = { M: 0, N: 0, F: 0, R: 0 };
+      const c = { M: 0, N: 0, F: 0, R: 0, '104': 0 };
       currentShifts.forEach(s => { if (s) c[s]++; });
       doc.setFontSize(10);
-      doc.text(`Mattine: ${c.M}   Notti: ${c.N}   Feste: ${c.F}   Riposi: ${c.R}`, 14, 36);
+      doc.text(`Mattine: ${c.M}   Notti: ${c.N}   Feste: ${c.F}   Riposi: ${c.R}   104: ${c['104']}`, 14, 36);
 
       const colors = {
-        M: [254, 243, 199], N: [209, 250, 229], F: [254, 226, 226], R: [219, 234, 254]
+        M: [254, 243, 199], N: [209, 250, 229], F: [254, 226, 226], R: [219, 234, 254], '104': [237, 233, 254]
       };
       const cell = 26, startX = 14, startY = 58;
       ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"].forEach((d, i) => {
@@ -1024,7 +1036,7 @@
     });
 
     // --- Aggiungi al calendario: un evento per ogni turno del mese, con avviso alle 20:00 della sera prima ---
-    const NOMI_TURNO = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo' };
+    const NOMI_TURNO = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104' };
     const ORA_AVVISO = 20; // ora dell'avviso, la sera prima
     $('calBtn').addEventListener('click', () => {
       if (serveDipendente()) return;

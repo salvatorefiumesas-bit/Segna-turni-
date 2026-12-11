@@ -248,24 +248,29 @@ export async function apri(file) {
 
     // anteprima del mese
     const r = righe[scelta];
-    const nuovi = Array.from({ length: gm }, (_, g) => g in correzioni ? correzioni[g] : (r.turni[g] ?? ''));
     const vecchi = T.turniDi(stato.dipendente, anno, mese) || [];
-    const dubbi = nuovi.filter((t, g) => !(g in correzioni) && (t === '?' || r.dubbi[g])).length;
+    // il 104 lo segna l'operaio a mano e nel PDF non c'e': i giorni gia' segnati 104 restano 104
+    const nuovi = Array.from({ length: gm }, (_, g) => g in correzioni ? correzioni[g] : (vecchi[g] === '104' ? '104' : (r.turni[g] ?? '')));
+    const tenuti104 = nuovi.filter((t, g) => t === '104' && !(g in correzioni)).length;
+    const dubbi = nuovi.filter((t, g) => !(g in correzioni) && t !== '104' && (t === '?' || r.dubbi[g])).length;
     box.append(el('div', { class: 'passo' }, `3 · Controlla ${T.MONTHS[mese]} ${anno} (tocca un giorno per correggerlo)`));
     const griglia = el('div', { class: 'grid' });
     const offset = (new Date(anno, mese, 1).getDay() + 6) % 7;
     for (let i = 0; i < offset; i++) griglia.append(el('div', { class: 'day empty' }));
     nuovi.forEach((t, g) => {
-      const dubbio = !(g in correzioni) && (t === '?' || r.dubbi[g]);
+      const dubbio = !(g in correzioni) && t !== '104' && (t === '?' || r.dubbi[g]);
       const cambiato = vecchi.some(Boolean) && (vecchi[g] || '') !== (t === '?' ? '' : t);
       griglia.append(el('div', {
-        class: 'day' + (t && t !== '?' ? ' ' + t : '') + (dubbio ? ' dubbio' : '') + (cambiato ? ' cambiato' : ''),
+        class: 'day' + (t && t !== '?' ? ' ' + (t === '104' ? 'P' : t) : '') + (dubbio ? ' dubbio' : '') + (cambiato ? ' cambiato' : ''),
         onclick: () => { const att = t === '?' ? '' : t; correzioni[g] = CICLO[(CICLO.indexOf(att) + 1) % CICLO.length]; disegna(); }
       }, el('div', { class: 'd' }, String(g + 1)), el('div', { class: 'c' }, t || '·')));
     });
     box.append(el('div', { class: 'weekdays', html: '<div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div>' }), griglia);
-    const conta = { M: 0, N: 0, F: 0, R: 0 }; nuovi.forEach(t => { if (conta[t] != null) conta[t]++; });
-    box.append(el('div', { class: 'info' }, `${conta.M} mattine · ${conta.N} notti · ${conta.F} feste · ${conta.R} riposi`));
+    const conta = { M: 0, N: 0, F: 0, R: 0, '104': 0 }; nuovi.forEach(t => { if (conta[t] != null) conta[t]++; });
+    box.append(el('div', { class: 'info' }, `${conta.M} mattine · ${conta.N} notti · ${conta.F} feste · ${conta.R} riposi` + (conta['104'] ? ` · ${conta['104']} giorni 104` : '')));
+    if (tenuti104) box.append(el('div', { class: 'info' }, tenuti104 === 1
+      ? '💜 1 giorno con 104 lasciato com\'era (nel PDF non c\'è).'
+      : `💜 ${tenuti104} giorni con 104 lasciati come sono (nel PDF non ci sono).`));
     if (dubbi) box.append(el('div', { class: 'avviso' }, dubbi === 1
       ? '1 giorno è in arancione: sul foglio non è chiaro (casella colorata senza lettera o colore incerto). Guardalo sul PDF e toccalo per mettere il turno giusto.'
       : `${dubbi} giorni sono in arancione: sul foglio non sono chiari (casella colorata senza lettera o colore incerto). Guardali sul PDF e toccali per mettere il turno giusto.`));
