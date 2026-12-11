@@ -447,6 +447,20 @@
               </button>
             </div>
 
+            <div class="gruppo-titolo">Aspetto</div>
+            <div class="gruppo">
+              <button class="voce" id="temaBtn" role="switch" aria-checked="true">
+                <span class="ico">🎨</span>
+                <span class="testo"><b>Tema del mese</b><small id="temaSotto">Colori e decorazioni che cambiano col mese</small></span>
+                <span class="interruttore"><i></i></span>
+              </button>
+              <button class="voce" id="animBtn" role="switch" aria-checked="true">
+                <span class="ico">❄️</span>
+                <span class="testo"><b>Animazioni</b><small>Neve, foglie, coriandoli… Spegnile per risparmiare batteria</small></span>
+                <span class="interruttore"><i></i></span>
+              </button>
+            </div>
+
             <div class="gruppo-titolo">Modifiche</div>
             <div class="gruppo">
               <button class="voce" id="lockBtn" role="switch" aria-checked="false">
@@ -501,6 +515,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="temi.js"></script>
   <script>
     const employeesList = [
       "MARZANO", "DE CICCO", "PICCOLO", "GUARRACINO", "PENNACCHIO",
@@ -682,6 +697,7 @@
 
     // --- Caricamento / salvataggio ---
     function load() {
+      aggiornaTema();
       if (scheda === 1) disegnaSquadra();
       if (!currentEmployee) {
         $('resultCard').hidden = true;
@@ -806,6 +822,7 @@
     $('sqDopo').addEventListener('click', () => { const d = new Date(sqData); d.setDate(d.getDate() + 1); vaiAlGiorno(d); });
 
     function disegnaSquadra() {
+      aggiornaTema();
       const d = sqData, oggi = mezzanotte(new Date());
       const domani = new Date(oggi); domani.setDate(oggi.getDate() + 1);
       const ieri = new Date(oggi); ieri.setDate(oggi.getDate() - 1);
@@ -935,7 +952,7 @@
       scheda = i;
       $('binario').style.transform = `translateX(${-100 / SCHEDE * i}%)`;
       $('pillola').style.transform = `translateX(${i * 100}%)`;
-      if (i === 1) disegnaSquadra();
+      if (i === 1) disegnaSquadra(); else aggiornaTema();
       document.querySelectorAll('.voce-menu').forEach(b => {
         const on = +b.dataset.scheda === i;
         b.classList.toggle('attiva', on);
@@ -963,6 +980,24 @@
         }
       }, { passive: true });
     })();
+    // --- Tema del mese (temi.js): segue il mese che si sta guardando ---
+    function aggiornaTema() {
+      if (!window.Temi) return;
+      if (scheda === 1) Temi.applica(sqData.getFullYear(), sqData.getMonth());
+      else if (scheda === 0) Temi.applica(viewYear, viewMonth);
+      aggiornaInterruttoriTema();
+    }
+    function aggiornaInterruttoriTema() {
+      if (!window.Temi) return;
+      const t = Temi.temaOn(), a = Temi.animScelta();
+      $('temaBtn').classList.toggle('on', t); $('temaBtn').setAttribute('aria-checked', t ? 'true' : 'false');
+      $('animBtn').classList.toggle('on', t && a); $('animBtn').setAttribute('aria-checked', t && a ? 'true' : 'false');
+      $('animBtn').disabled = !t;
+      $('temaSotto').textContent = t ? `Ora: ${Temi.nome()} · cambia col mese che guardi` : 'Colori e decorazioni che cambiano col mese';
+    }
+    $('temaBtn').addEventListener('click', () => { Temi.setTema(!Temi.temaOn()); aggiornaInterruttoriTema(); });
+    $('animBtn').addEventListener('click', () => { Temi.setAnim(!Temi.animScelta()); aggiornaInterruttoriTema(); });
+
     // azioni che servono un dipendente scelto
     function serveDipendente() {
       if (currentEmployee) return false;

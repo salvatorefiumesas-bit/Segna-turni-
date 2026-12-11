@@ -1,6 +1,6 @@
 // Service worker: permette all'app di funzionare anche offline.
 // Quando modifichi i file, cambia il numero di versione qui sotto.
-const CACHE = 'turni-v7';
+const CACHE = 'turni-v8';
 const LIBRERIE = 'turni-lib-1';        // lib/ (PDF.js, lettore scritte): non cambiano, restano tra un aggiornamento e l'altro
 const CONDIVISI = 'turni-condivisi';   // PDF arrivato da "Condividi"
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -14,6 +14,7 @@ const LOCAL = [
   './apple-touch-icon.png',
   './lettore.js',
   './importa.js',
+  './temi.js',
   './ocr.js'
 ];
 const LIB_SUBITO = ['./lib/pdf.min.mjs', './lib/pdf.worker.min.mjs'];
