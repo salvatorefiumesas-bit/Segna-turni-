@@ -1,6 +1,6 @@
 // Service worker: permette all'app di funzionare anche offline.
 // Quando modifichi i file, cambia il numero di versione qui sotto.
-const CACHE = 'turni-v8';
+const CACHE = 'turni-v10';
 const LIBRERIE = 'turni-lib-1';        // lib/ (PDF.js, lettore scritte): non cambiano, restano tra un aggiornamento e l'altro
 const CONDIVISI = 'turni-condivisi';   // PDF arrivato da "Condividi"
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -22,7 +22,8 @@ const LIB_SUBITO = ['./lib/pdf.min.mjs', './lib/pdf.worker.min.mjs'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(LOCAL);
+    // 'reload': prende i file freschi dal sito, non quelli rimasti nella memoria del browser
+    await cache.addAll(LOCAL.map(u => new Request(u, { cache: 'reload' })));
     const lib = await caches.open(LIBRERIE);
     for (const u of LIB_SUBITO) { if (!(await lib.match(u))) { try { await lib.add(u); } catch (e) { /* al primo uso */ } } }
     try {
@@ -39,6 +40,11 @@ self.addEventListener('activate', event => {
     await Promise.all(keys.filter(k => k !== CACHE && k !== LIBRERIE && k !== CONDIVISI).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
+});
+
+// l'app chiede quale versione è attiva (Impostazioni › Aggiorna l'app)
+self.addEventListener('message', event => {
+  if (event.data === 'versione' && event.source) event.source.postMessage({ versione: CACHE });
 });
 
 self.addEventListener('fetch', event => {
@@ -81,11 +87,39 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // file dell'app: prima la versione del sito (così gli aggiornamenti arrivano subito),
+  // la copia salvata solo senza internet o se il sito non risponde entro 4 secondi
+  if (sameOrigin) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await Promise.race([
+          fetch(req, { cache: 'no-cache' }),
+          new Promise((_, rifiuta) => setTimeout(() => rifiuta(new Error('lento')), 4000))
+        ]);
+        if (res && res.ok) {
+          const copia = res.clone();
+          if (req.mode === 'navigate') {
+            cache.put(new URL('./index.html', scope).href, copia.clone());
+            cache.put(scope, copia);
+          } else cache.put(req, copia);
+          return res;
+        }
+        if (res && req.mode !== 'navigate') return res;
+      } catch (e) { /* senza internet: uso la copia */ }
+      const cached = await cache.match(req, { ignoreSearch: true });
+      if (cached) return cached;
+      if (req.mode === 'navigate') return (await cache.match('./index.html')) || new Response('Offline', { status: 503 });
+      return new Response('Offline', { status: 503 });
+    })());
+    return;
+  }
+
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
 
-    // Aggiorna in background e usa subito la copia salvata (se c'è)
+    // jsPDF: usa subito la copia salvata (se c'è) e la aggiorna in background
     const network = fetch(req).then(res => {
       if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
       return res;

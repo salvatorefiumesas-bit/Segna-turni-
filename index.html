@@ -475,6 +475,15 @@
               </button>
             </div>
 
+            <div class="gruppo-titolo">App</div>
+            <div class="gruppo">
+              <button class="voce" id="aggiornaBtn">
+                <span class="ico">🔄</span>
+                <span class="testo"><b>Aggiorna l'app</b><small id="versioneApp">Prende le ultime modifiche</small></span>
+                <span class="freccia">›</span>
+              </button>
+            </div>
+
             <div class="gruppo-titolo">Dati</div>
             <div class="gruppo">
               <button class="voce" id="backupBtn">
@@ -953,6 +962,7 @@
       $('binario').style.transform = `translateX(${-100 / SCHEDE * i}%)`;
       $('pillola').style.transform = `translateX(${i * 100}%)`;
       if (i === 1) disegnaSquadra(); else aggiornaTema();
+      if (i === 2 && typeof mostraVersione === 'function') mostraVersione();
       document.querySelectorAll('.voce-menu').forEach(b => {
         const on = +b.dataset.scheda === i;
         b.classList.toggle('attiva', on);
@@ -1230,9 +1240,57 @@
     // Service worker (funzionamento offline + installazione come app)
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(() => {});
+        navigator.serviceWorker.register('sw.js').then(reg => {
+          // quando l'app torna davanti, controlla se c'è una versione nuova
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') reg.update().catch(() => {});
+          });
+        }).catch(() => {});
+      });
+      // arrivata una versione nuova: la pagina si ricarica da sola (non durante la lettura di un PDF)
+      const giaControllata = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!giaControllata && !aggiornando) return;
+        if (!aggiornando && document.querySelector('.imp-velo, .velo-nome')) { toast('App aggiornata: si vedrà alla prossima apertura'); return; }
+        ricarica();
       });
     }
+
+    // --- Tasto "Aggiorna l'app" (Impostazioni › App) ---
+    let ricaricata = false, aggiornando = false;
+    function ricarica() { if (ricaricata) return; ricaricata = true; location.reload(); }
+    function scriviVersione(v) {
+      if (aggiornando || !/^turni-v\d+$/.test(v || '')) return;
+      $('versioneApp').textContent = `Versione ${v.replace('turni-v', '')} · tocca per prendere le ultime modifiche`;
+    }
+    function mostraVersione() {
+      // la versione la dice il service worker attivo (risponde con un messaggio)
+      if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('versione');
+    }
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.versione) scriviVersione(e.data.versione); });
+      navigator.serviceWorker.ready.then(mostraVersione).catch(() => {});
+    }
+    $('aggiornaBtn').addEventListener('click', async () => {
+      if (aggiornando) return;
+      if (!navigator.onLine) { toast('Serve internet per aggiornare'); return; }
+      aggiornando = true;
+      $('versioneApp').textContent = 'Controllo gli aggiornamenti…';
+      try {
+        const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+        if (reg) {
+          await reg.update();
+          if (reg.installing || reg.waiting) {
+            $('versioneApp').textContent = 'Scarico la versione nuova…';
+            setTimeout(ricarica, 8000); // se non si ricarica da sola entro 8 secondi
+            return;
+          }
+        }
+      } catch (e) { /* ricarico comunque */ }
+      // nessuna versione nuova del service worker: ricarico prendendo comunque i file dal sito
+      toast('Hai già l\'ultima versione');
+      setTimeout(ricarica, 900);
+    });
   </script>
 </body>
 </html>
