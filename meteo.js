@@ -11,7 +11,7 @@
   const GIORNI = 7;                     // giorni nella lista e con l'iconcina nel calendario
   const VECCHIO = 30 * 60 * 1000;       // con la scheda aperta, dopo 30 minuti riscarico
   const VECCHIO_AVVIO = 60 * 60 * 1000; // all'apertura dell'app, dopo un'ora
-  const NOMI = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104' };
+  const NOMI = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104', FE: 'Ferie' };
   const CL = t => t === '104' ? 'P' : t;
 
   const leggi = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -604,7 +604,7 @@
     .me-mezzo small { line-height: 1.3; }
     .me-t.M { background: var(--m-bg); color: var(--m-fg); } .me-t.N { background: var(--n-bg); color: var(--n-fg); }
     .me-t.F { background: var(--f-bg); color: var(--f-fg); } .me-t.R { background: var(--r-bg); color: var(--r-fg); }
-    .me-t.P { background: var(--p-bg); color: var(--p-fg); }
+    .me-t.P { background: var(--p-bg); color: var(--p-fg); } .me-t.FE { background: var(--fe-bg); color: var(--fe-fg); }
     .me-i { font-size: 1.5rem; flex: none; }
     .me-val { width: 84px; flex: none; text-align: right; display: flex; flex-direction: column; }
     .me-val small { white-space: nowrap; }

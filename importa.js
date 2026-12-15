@@ -4,8 +4,8 @@ import { disegnaPdf, disegnaFoto, leggiTabella, ritaglio } from './lettore.js';
 
 const T = window.Turni;
 const FIRME = 'turni_firme_nomi';
-const COLORI = { M: 'var(--m-dot)', N: 'var(--n-dot)', F: 'var(--f-dot)', R: 'var(--r-dot)', '?': '#f97316', '': 'var(--border)' };
-const CICLO = ['M', 'N', 'F', 'R', ''];
+const COLORI = { M: 'var(--m-dot)', N: 'var(--n-dot)', F: 'var(--f-dot)', R: 'var(--r-dot)', FE: 'var(--fe-dot)', '?': '#9ca3af', '': 'var(--border)' };
+const CICLO = ['M', 'N', 'F', 'R', 'FE', ''];
 
 const css = `
 .imp-velo{position:fixed;inset:0;background:rgba(10,12,24,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center}
@@ -28,7 +28,7 @@ const css = `
 .imp .avviso{background:var(--f-bg);color:var(--f-fg);border-radius:12px;padding:10px 12px;font-size:.85rem;margin-top:10px}
 .imp .info{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:.85rem;margin-top:10px;color:var(--muted)}
 .imp .grid .day{aspect-ratio:auto;padding:6px 0}
-.imp .day.dubbio{border-color:#f97316;background:#ffedd5;color:#9a3412}
+.imp .day.dubbio{border:2px dashed #6b7280;background:var(--soft);color:var(--text)}
 .imp .day.cambiato .d::after{content:' •';color:var(--primary)}
 .imp .bottoni{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px}
 .imp .attesa{text-align:center;padding:36px 8px;color:var(--muted)}
@@ -266,14 +266,14 @@ export async function apri(file) {
       }, el('div', { class: 'd' }, String(g + 1)), el('div', { class: 'c' }, t || '·')));
     });
     box.append(el('div', { class: 'weekdays', html: '<div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div>' }), griglia);
-    const conta = { M: 0, N: 0, F: 0, R: 0, '104': 0 }; nuovi.forEach(t => { if (conta[t] != null) conta[t]++; });
-    box.append(el('div', { class: 'info' }, `${conta.M} mattine · ${conta.N} notti · ${conta.F} feste · ${conta.R} riposi` + (conta['104'] ? ` · ${conta['104']} giorni 104` : '')));
+    const conta = { M: 0, N: 0, F: 0, R: 0, '104': 0, FE: 0 }; nuovi.forEach(t => { if (conta[t] != null) conta[t]++; });
+    box.append(el('div', { class: 'info' }, `${conta.M} mattine · ${conta.N} notti · ${conta.F} feste · ${conta.R} riposi` + (conta.FE ? ` · ${conta.FE} giorni di ferie` : '') + (conta['104'] ? ` · ${conta['104']} giorni 104` : '')));
     if (tenuti104) box.append(el('div', { class: 'info' }, tenuti104 === 1
       ? '💜 1 giorno con 104 lasciato com\'era (nel PDF non c\'è).'
       : `💜 ${tenuti104} giorni con 104 lasciati come sono (nel PDF non ci sono).`));
     if (dubbi) box.append(el('div', { class: 'avviso' }, dubbi === 1
-      ? '1 giorno è in arancione: sul foglio non è chiaro (casella colorata senza lettera o colore incerto). Guardalo sul PDF e toccalo per mettere il turno giusto.'
-      : `${dubbi} giorni sono in arancione: sul foglio non sono chiari (casella colorata senza lettera o colore incerto). Guardali sul PDF e toccali per mettere il turno giusto.`));
+      ? '1 giorno ha il bordo tratteggiato: sul foglio non è chiaro (casella colorata senza lettera o colore incerto). Guardalo sul PDF e toccalo per mettere il turno giusto.'
+      : `${dubbi} giorni hanno il bordo tratteggiato: sul foglio non sono chiari (casella colorata senza lettera o colore incerto). Guardali sul PDF e toccali per mettere il turno giusto.`));
     const quantiCambiati = vecchi.some(Boolean) ? nuovi.filter((t, g) => (vecchi[g] || '') !== (t === '?' ? '' : t)).length : 0;
     if (vecchi.some(Boolean)) box.append(el('div', { class: 'info' }, quantiCambiati
       ? `Per ${T.MONTHS[mese]} avevi già dei turni: ne cambieranno ${quantiCambiati} (segnati con il pallino).`

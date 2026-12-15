@@ -26,11 +26,12 @@
       --soft: #eef0f7;
       --vetro: rgba(255,255,255,.86);
 
-      --m-bg: #fef3c7; --m-fg: #b45309; --m-dot: #f59e0b;
+      --m-bg: #fef9c3; --m-fg: #a16207; --m-dot: #eab308;
       --n-bg: #d1fae5; --n-fg: #047857; --n-dot: #10b981;
       --f-bg: #fee2e2; --f-fg: #b91c1c; --f-dot: #ef4444;
       --r-bg: #dbeafe; --r-fg: #1d4ed8; --r-dot: #3b82f6;
       --p-bg: #ede9fe; --p-fg: #6d28d9; --p-dot: #8b5cf6;
+      --fe-bg: #fed7aa; --fe-fg: #c2410c; --fe-dot: #f97316;
       --shadow: 0 10px 30px -14px rgba(79,70,229,.28);
       --menu-h: 66px;
       --curva: cubic-bezier(.22,.8,.24,1);
@@ -44,11 +45,12 @@
         --border: #262b3d;
         --soft: #1d2133;
         --vetro: rgba(21,24,38,.86);
-        --m-bg: #3a2c0b; --m-fg: #fbbf24;
+        --m-bg: #3a3208; --m-fg: #fde047;
         --n-bg: #0b3a2c; --n-fg: #34d399;
         --f-bg: #3f1618; --f-fg: #f87171;
         --r-bg: #14284f; --r-fg: #60a5fa;
         --p-bg: #2e1a5c; --p-fg: #c4b5fd;
+        --fe-bg: #4a2208; --fe-fg: #fdba74;
         --shadow: 0 10px 30px -14px rgba(0,0,0,.7);
       }
     }
@@ -109,17 +111,18 @@
     .settimana .t { font-size: .62rem; font-weight: 800; min-height: .8em; }
     .settimana .M .t { color: var(--m-fg); } .settimana .N .t { color: var(--n-fg); }
     .settimana .F .t { color: var(--f-fg); } .settimana .R .t { color: var(--r-fg); }
-    .settimana .P .t { color: var(--p-fg); }
+    .settimana .P .t { color: var(--p-fg); } .settimana .FE .t { color: var(--fe-fg); }
     .settimana button.sel { border-color: var(--primary); background: var(--surface); box-shadow: 0 0 0 3px rgba(79,70,229,.18); }
     .settimana button.oggi .n { color: var(--primary); }
 
     .sq-tu { border-radius: 22px; padding: 14px 16px; color: #fff; flex: none; box-shadow: var(--shadow);
       background: linear-gradient(135deg, #64748b, #475569); }
-    .sq-tu.M { background: linear-gradient(135deg, #f59e0b, #ea580c); }
-    .sq-tu.N { background: linear-gradient(135deg, #312e81, #4f46e5); }
+    .sq-tu.M { background: linear-gradient(135deg, #eab308, #ca8a04); }
+    .sq-tu.N { background: linear-gradient(135deg, #10b981, #047857); }
     .sq-tu.F { background: linear-gradient(135deg, #ef4444, #be123c); }
     .sq-tu.R { background: linear-gradient(135deg, #3b82f6, #2563eb); }
     .sq-tu.P { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+    .sq-tu.FE { background: linear-gradient(135deg, #f97316, #c2410c); }
     .sq-tu .etich { font-size: .66rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
     .sq-tu .turno { font-size: 1.3rem; font-weight: 800; margin-top: 2px; }
     .sq-tu .con { margin-top: 8px; font-size: .9rem; line-height: 1.45; }
@@ -202,7 +205,7 @@
     }
     .icon-btn:active { transform: scale(.9); }
 
-    .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; flex: none; }
+    .stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; flex: none; }
     .stat { border-radius: 14px; padding: 6px 2px; text-align: center; }
     .stat .num { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
     .stat .lbl { font-size: .6rem; font-weight: 700; opacity: .85; }
@@ -211,6 +214,7 @@
     .stat.F { background: var(--f-bg); color: var(--f-fg); }
     .stat.R { background: var(--r-bg); color: var(--r-fg); }
     .stat.P { background: var(--p-bg); color: var(--p-fg); }
+    .stat.FE { background: var(--fe-bg); color: var(--fe-fg); }
 
     .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
     .weekdays { margin-bottom: 5px; flex: none; }
@@ -238,6 +242,8 @@
     .day.R { background: var(--r-bg); color: var(--r-fg); }
     .day.P { background: var(--p-bg); color: var(--p-fg); }
     .day.P .c { font-size: .88rem; letter-spacing: -.02em; }
+    .day.FE { background: var(--fe-bg); color: var(--fe-fg); }
+    .day.FE .c { font-size: .92rem; letter-spacing: -.02em; }
     .day.today { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.22); }
     .grid.locked .day { cursor: not-allowed; }
     .grid.locked .day:active { transform: none; }
@@ -491,6 +497,7 @@
                   <div class="stat F"><div class="num" id="countF">0</div><div class="lbl">Feste</div></div>
                   <div class="stat R"><div class="num" id="countR">0</div><div class="lbl">Riposi</div></div>
                   <div class="stat P"><div class="num" id="countP">0</div><div class="lbl">104</div></div>
+                  <div class="stat FE"><div class="num" id="countFE">0</div><div class="lbl">Ferie</div></div>
                 </div>
 
                 <div class="griglia-box">
@@ -506,6 +513,7 @@
                   <span><i class="dot" style="background:var(--f-dot)"></i>Festa</span>
                   <span><i class="dot" style="background:var(--r-dot)"></i>Riposo</span>
                   <span><i class="dot" style="background:var(--p-dot)"></i>104</span>
+                  <span><i class="dot" style="background:var(--fe-dot)"></i>Ferie</span>
                 </div>
                 <p class="hint" id="hintText">Tocca un giorno per cambiare il turno.</p>
               </div>
@@ -608,7 +616,16 @@
             </div>
             <input type="file" id="restoreFile" accept="application/json,.json" hidden>
             <div class="saved" id="savedPill">✓ Salvataggio automatico attivo</div>
-            <p class="nota">I turni restano salvati solo su questo telefono.</p>
+            <p class="nota">I tuoi turni restano salvati su questo telefono. Quelli mandati dall'amministratore arrivano da soli quando c'è internet.</p>
+
+            <div class="gruppo-titolo">Amministratore</div>
+            <div class="gruppo">
+              <button class="voce" id="adminBtn">
+                <span class="ico">🔐</span>
+                <span class="testo"><b>Area amministratore</b><small>Con il codice: carica il PDF dei turni per tutti</small></span>
+                <span class="freccia">›</span>
+              </button>
+            </div>
           </div>
         </section>
       </div>
@@ -639,6 +656,7 @@
 
   <script src="temi.js"></script>
   <script src="meteo.js"></script>
+  <script src="archivio.js"></script>
   <script>
     const employeesList = [
       "MARZANO", "DE CICCO", "PICCOLO", "GUARRACINO", "PENNACCHIO",
@@ -648,8 +666,9 @@
       "PICCIRILLO", "SEMONELLA"
     ];
     const MONTHS = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-    // Ciclo al tocco: vuoto -> M -> N -> F -> R -> vuoto
-    const CYCLE = ['', 'M', 'N', 'F', 'R', '104'];
+    // Ciclo al tocco: vuoto -> M -> N -> F -> R -> 104 -> Ferie -> vuoto
+    // "FE" = ferie: nel PDF e' la casella arancione con la F (il lettore la distingue dal giallo della M)
+    const CYCLE = ['', 'M', 'N', 'F', 'R', '104', 'FE'];
     // "104" (permesso legge 104): solo a mano, non e' mai nel PDF. Nel CSS una classe non puo' iniziare con un numero: uso P
     const CL = t => t === '104' ? 'P' : t;
 
@@ -855,7 +874,7 @@
 
       const t = new Date();
       const isThisMonth = t.getFullYear() === viewYear && t.getMonth() === viewMonth;
-      const counts = { M: 0, N: 0, F: 0, R: 0, '104': 0 };
+      const counts = { M: 0, N: 0, F: 0, R: 0, '104': 0, FE: 0 };
 
       currentShifts.forEach((shift, i) => {
         if (shift) counts[shift]++;
@@ -877,6 +896,7 @@
       $('countF').textContent = counts.F;
       $('countR').textContent = counts.R;
       $('countP').textContent = counts['104'];
+      $('countFE').textContent = counts.FE;
       // le settimane riempiono lo spazio libero (senza diventare enormi sugli schermi alti)
       const settimane = Math.ceil((offset + total) / 7);
       grid.style.gridTemplateRows = `repeat(${settimane}, minmax(0, 1fr))`;
@@ -922,8 +942,8 @@
     // due sedi nello stesso foglio: nella scheda Squadra vedo solo i colleghi della mia sede
     const STAFFETTA = new Set(["MARZANO", "DE CICCO", "PICCOLO", "GUARRACINO", "PENNACCHIO", "DELLA VOLPE", "COSTABILE L."]);
     const sedeDi = nome => STAFFETTA.has(nome) ? 'Staffetta' : 'San Giovanni';
-    const NOMI_T = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104' };
-    const ICONE_T = { M: '🌅', N: '🌙', F: '🎉', R: '😴', '104': '💜' };
+    const NOMI_T = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104', FE: 'Ferie' };
+    const ICONE_T = { M: '🌅', N: '🌙', F: '🎉', R: '😴', '104': '💜', FE: '🏖️' };
     const mezzanotte = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
     let sqData = mezzanotte(new Date());
     const chiaveFoglio = d => `${d.getFullYear()}|${d.getMonth() + 1}`;
@@ -985,7 +1005,7 @@
       if (!currentEmployee) { vuoto('👆', 'Scegli il tuo nome nella scheda Turni.', 'Vai ai Turni', () => vaiA(0)); return; }
 
       const mio = mioTurno(d), f = foglioDi(d), g = d.getDate() - 1;
-      const per = { M: [], N: [], F: [], R: [] };
+      const per = { M: [], N: [], F: [], R: [], FE: [] };
       const miaSede = sedeDi(currentEmployee);
       if (f) f.righe.forEach((r, i) => {
         if (r.nome === currentEmployee) return;
@@ -1003,7 +1023,8 @@
         if (nomi.length) { con.append('Con te: '); con.append(nodo('b', '', nomi.join(', '))); }
         else con.textContent = 'Nessun collega in turno con te.';
         tu.append(con);
-      } else if (mio === 'F' || mio === 'R' || mio === '104') tu.append(nodo('div', 'con', 'Giorno libero: goditelo!'));
+      } else if (mio === 'FE') tu.append(nodo('div', 'con', 'Sei in ferie: buone vacanze!'));
+      else if (mio === 'F' || mio === 'R' || mio === '104') tu.append(nodo('div', 'con', 'Giorno libero: goditelo!'));
       corpo.append(tu);
 
       if (!f) {
@@ -1029,7 +1050,7 @@
         corpo.append(c);
       });
       const altri = nodo('div', 'sq-altri');
-      [['R', 'A riposo'], ['F', 'In festa']].forEach(([t, et]) => {
+      [['R', 'A riposo'], ['F', 'In festa'], ['FE', 'In ferie']].forEach(([t, et]) => {
         if (!per[t].length) return;
         if (altri.childNodes.length) altri.append(' · ');
         altri.append(et + ': ', nodo('b', '', per[t].map(x => nomeDi(x.r) || '?').join(', ')));
@@ -1161,13 +1182,13 @@
       doc.setTextColor(110);
       doc.text(monthLabel, 14, 28);
 
-      const c = { M: 0, N: 0, F: 0, R: 0, '104': 0 };
+      const c = { M: 0, N: 0, F: 0, R: 0, '104': 0, FE: 0 };
       currentShifts.forEach(s => { if (s) c[s]++; });
       doc.setFontSize(10);
-      doc.text(`Mattine: ${c.M}   Notti: ${c.N}   Feste: ${c.F}   Riposi: ${c.R}   104: ${c['104']}`, 14, 36);
+      doc.text(`Mattine: ${c.M}   Notti: ${c.N}   Feste: ${c.F}   Riposi: ${c.R}   104: ${c['104']}   Ferie: ${c.FE}`, 14, 36);
 
       const colors = {
-        M: [254, 243, 199], N: [209, 250, 229], F: [254, 226, 226], R: [219, 234, 254], '104': [237, 233, 254]
+        M: [254, 249, 195], N: [209, 250, 229], F: [254, 226, 226], R: [219, 234, 254], '104': [237, 233, 254], FE: [254, 215, 170]
       };
       const cell = 26, startX = 14, startY = 58;
       ["Lun","Mar","Mer","Gio","Ven","Sab","Dom"].forEach((d, i) => {
@@ -1198,7 +1219,7 @@
     });
 
     // --- Aggiungi al calendario: un evento per ogni turno del mese, con avviso alle 20:00 della sera prima ---
-    const NOMI_TURNO = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104' };
+    const NOMI_TURNO = { M: 'Mattina', N: 'Notte', F: 'Festa', R: 'Riposo', '104': 'Permesso 104', FE: 'Ferie' };
     const ORA_AVVISO = 20; // ora dell'avviso, la sera prima
     $('calBtn').addEventListener('click', () => {
       if (serveDipendente()) return;
@@ -1298,8 +1319,139 @@
         squadra[`${y}|${m + 1}`] = { quando: Date.now(), righe };
         salvaSquadraTutta();
         if (scheda === 1) disegnaSquadra();
-      }
+      },
+      riceviTurni: forza => riceviTurni(forza)
     };
+
+    // --- Turni in comune: l'amministratore li manda (Area amministratore), qui arrivano da soli ---
+    // Guardo il mese scorso, questo e il prossimo. Il mio calendario si riempie con la mia riga:
+    // i giorni 104 restano, e i giorni che ho cambiato a mano li decido io (finestra "Tieni i miei / Usa i nuovi").
+    const RIC_KEY = 'turni_ricevuti_v1';
+    let ricevuti = {};
+    try { ricevuti = JSON.parse(store.get(RIC_KEY)) || {}; } catch (e) { ricevuti = {}; }
+    let ultimaRicezione = 0, ricevendo = false;
+    function aggiungiNomi(nomi) {
+      nomi.forEach(n => {
+        if (!n || employeesList.includes(n)) return;
+        employeesList.push(n);
+        const o = document.createElement('option'); o.value = n; o.textContent = n; select.appendChild(o);
+      });
+    }
+    function chiediQualeTenere(anno, mese, giorni, miei, nuovi) {
+      return new Promise(fatto => {
+        const velo = nodo('div', 'velo-nome');
+        const foglio = nodo('div', 'foglio');
+        velo.append(foglio);
+        foglio.append(nodo('h2', '', `📥 Turni di ${MONTHS[mese]} arrivati`),
+          nodo('p', '', giorni.length === 1
+            ? 'Un giorno è diverso da quello che avevi segnato a mano:'
+            : `${giorni.length} giorni sono diversi da quelli che avevi segnato a mano:`));
+        const lista = nodo('div', 'sq-altri');
+        lista.style.cssText = 'padding:0 0 4px;font-size:.86rem;line-height:1.7';
+        giorni.slice(0, 12).forEach(g => {
+          const r = nodo('div');
+          const d = new Date(anno, mese, g + 1).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+          r.append(d + ': tuo ', nodo('b', '', NOMI_T[miei[g]] || miei[g] || 'vuoto'), ' → nuovo ', nodo('b', '', NOMI_T[nuovi[g]] || 'vuoto'));
+          lista.append(r);
+        });
+        if (giorni.length > 12) lista.append(nodo('div', '', `…e altri ${giorni.length - 12}`));
+        const tieni = nodo('button', 'btn btn-ghost', 'Tieni i miei');
+        const usa = nodo('button', 'btn btn-primary', 'Usa i nuovi');
+        tieni.addEventListener('click', () => { velo.remove(); fatto(false); });
+        usa.addEventListener('click', () => { velo.remove(); fatto(true); });
+        const b = nodo('div', 'bottoni'); b.append(tieni, usa);
+        foglio.append(lista, b);
+        document.body.append(velo);
+      });
+    }
+    async function riceviTurni(forza) {
+      if (!window.Archivio || ricevendo) return;
+      if (!forza && Date.now() - ultimaRicezione < 5 * 60 * 1000) return;
+      if (navigator.onLine === false) return;
+      ricevendo = true; ultimaRicezione = Date.now();
+      const arrivati = [];
+      let cambiataSquadra = false, chiesto = false;
+      try {
+        const oggi = new Date();
+        for (const d of [-1, 0, 1]) {
+          const x = new Date(oggi.getFullYear(), oggi.getMonth() + d, 1);
+          const anno = x.getFullYear(), mese = x.getMonth(), chiave = `${anno}|${mese + 1}`;
+          let f;
+          try { f = await Archivio.leggiMese(anno, mese); } catch (e) { continue; }
+          if (!f || !f.righe.length) continue;
+          const st = ricevuti[chiave] || {};
+          const nuovoFoglio = st.caricato !== f.caricato;
+          aggiungiNomi(f.righe.map(r => r.nome));
+          if (nuovoFoglio) {
+            // scheda Squadra: il foglio dell'amministratore, se è più recente di quello letto qui
+            const vecchio = squadra[chiave];
+            if (!vecchio || vecchio.archivio || (vecchio.quando || 0) <= Date.parse(f.caricato)) {
+              squadra[chiave] = { quando: Date.parse(f.caricato), archivio: true, righe: f.righe.map(r => ({ nome: r.nome, testo: '', turni: r.turni.slice() })) };
+              salvaSquadraTutta();
+              cambiataSquadra = true;
+            }
+          }
+          const emp = currentEmployee;
+          const riga = emp ? f.righe.find(r => r.nome === emp) : null;
+          if (riga && (nuovoFoglio || st.dip !== emp)) {
+            const k = `${emp}|${anno}|${mese + 1}`;
+            const miei = Array.isArray(db[k]) ? db[k] : [];
+            const prima = st.dip === emp && Array.isArray(st.turni) ? st.turni : null;
+            const nuovi = Array.from({ length: f.giorni }, (_, g) => CYCLE.includes(riga.turni[g]) ? riga.turni[g] : '');
+            const diversi = [];
+            const unione = nuovi.map((t, g) => {
+              const a = miei[g] || '';
+              if (a === '104') return '104';                 // il 104 lo segna solo lui
+              if (!a || a === t) return t;
+              if (prima && a === (prima[g] || '')) return t; // non l'aveva cambiato: arriva il nuovo
+              diversi.push(g); return a;                     // cambiato a mano: decide lui
+            });
+            if (diversi.length) chiesto = true;
+            const usaNuovi = diversi.length ? await chiediQualeTenere(anno, mese, diversi, miei, nuovi) : false;
+            if (currentEmployee !== emp) continue;           // ha cambiato nome nel frattempo
+            db[k] = usaNuovi ? unione.map((t, g) => diversi.includes(g) ? nuovi[g] : t) : unione;
+            persist();
+            ricevuti[chiave] = { caricato: f.caricato, dip: emp, turni: nuovi };
+            arrivati.push({ anno, mese });
+          } else if (nuovoFoglio) {
+            ricevuti[chiave] = Object.assign({}, st, { caricato: f.caricato });
+          }
+        }
+      } finally {
+        ricevendo = false;
+        store.set(RIC_KEY, JSON.stringify(ricevuti));
+      }
+      if (arrivati.length) {
+        load();
+        if (!chiesto) avvisaArrivati(arrivati);   // se ha già scelto "Tieni i miei / Usa i nuovi", basta così
+        else toast(`📥 Turni di ${arrivati.map(a => MONTHS[a.mese]).join(' e ')} aggiornati`);
+      } else if (cambiataSquadra && scheda === 1) disegnaSquadra();
+    }
+    // finestrella che resta finché il collega non tocca il bottone
+    function avvisaArrivati(arrivati) {
+      const velo = nodo('div', 'velo-nome');
+      const foglio = nodo('div', 'foglio');
+      velo.append(foglio);
+      const nomi = arrivati.map(a => MONTHS[a.mese]).join(' e ');
+      foglio.append(nodo('h2', '', `📥 Sono arrivati i turni di ${nomi}`),
+        nodo('p', '', 'Li ha mandati l\'amministratore: il tuo calendario è già aggiornato.'));
+      const ok = nodo('button', 'btn btn-ghost', 'Ok');
+      const guarda = nodo('button', 'btn btn-primary', 'Guarda il calendario');
+      ok.addEventListener('click', () => velo.remove());
+      guarda.addEventListener('click', () => {
+        velo.remove();
+        viewYear = arrivati[0].anno; viewMonth = arrivati[0].mese;
+        vaiA(0); load();
+      });
+      const b = nodo('div', 'bottoni'); b.append(ok, guarda);
+      foglio.append(b);
+      document.body.append(velo);
+    }
+    $('adminBtn').addEventListener('click', async () => {
+      try { (await import('./admin.js')).apri(); }
+      catch (e) { console.error(e); toast('Area amministratore non disponibile: serve internet'); }
+    });
+
     let fileInAttesa = null; // PDF arrivato da "Condividi" prima di scegliere il dipendente
     async function apriImportazione(file) {
       if (!currentEmployee) {
@@ -1366,6 +1518,11 @@
       if (currentEmployee) render();
     });
     select.addEventListener('change', () => { if (window.Meteo && scheda === S_METEO) Meteo.disegna(); });
+    // turni mandati dall'amministratore: all'avvio, quando l'app torna davanti, al cambio di nome, quando torna internet
+    dati.then(() => riceviTurni(true));
+    select.addEventListener('change', () => { if (currentEmployee) riceviTurni(true); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') riceviTurni(false); });
+    window.addEventListener('online', () => riceviTurni(true));
 
     // Service worker (funzionamento offline + installazione come app)
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

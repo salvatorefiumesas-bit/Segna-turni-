@@ -3,7 +3,8 @@
 // Il foglio è una tabella: una riga per dipendente, una colonna per giorno.
 // Il turno si capisce dal COLORE della casella:
 //   verde = N (notte), blu = R (riposo), rosso = F (festa, spesso senza lettera),
-//   bianco / giallo / arancio con la lettera = M (mattina), bianco vuoto = nessun turno.
+//   bianco con la lettera = M (mattina); giallo/arancio: conta la lettera dentro (M = mattina, F = ferie, ad agosto);
+//   arancio vuoto attaccato alle ferie = ferie (sabati e domeniche); bianco vuoto = nessun turno.
 
 const LARGHEZZA = 2400; // larghezza in pixel a cui si disegna la pagina
 
@@ -113,19 +114,20 @@ function lineeIn(L, W, H, direzione) {
 
 // ---------- 3. Colore di una casella ----------
 // colore di un pixel in base alla tinta (gradi sul cerchio dei colori)
-function classePixel(r, g, b) {
+function classePixel(r, g, b) { return tintaPixel(r, g, b).c; }
+function tintaPixel(r, g, b) {
   const max = Math.max(r, g, b), min = Math.min(r, g, b), sat = max - min;
-  if (sat < 28 || sat < max * 0.16) return 'bianco';
+  if (sat < 28 || sat < max * 0.16) return { c: 'bianco' };
   let h;
   if (max === r) h = 60 * (((g - b) / sat) % 6);
   else if (max === g) h = 60 * ((b - r) / sat + 2);
   else h = 60 * ((r - g) / sat + 4);
   if (h < 0) h += 360;
-  if (h < 16 || h >= 320) return 'rosso';
-  if (h < 75) return 'giallo';      // giallo e arancio
-  if (h < 170) return 'verde';
-  if (h < 270) return 'blu';
-  return 'altro';
+  if (h < 16 || h >= 320) return { c: 'rosso', h };
+  if (h < 65) return { c: 'giallo', h };      // giallo e arancio (separati dopo); nelle foto il verde scolorito arriva a ~68
+  if (h < 170) return { c: 'verde', h };
+  if (h < 270) return { c: 'blu', h };
+  return { c: 'altro', h };
 }
 
 function analizzaCasella(img, L, quad) {
@@ -133,13 +135,16 @@ function analizzaCasella(img, L, quad) {
   const { data, width: W } = img;
   const conta = { bianco: 0, blu: 0, rosso: 0, verde: 0, giallo: 0, altro: 0 };
   const lum = [];
+  let sommaGialli = 0;
   const N = 14;
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
     const u = 0.18 + 0.64 * i / N, v = 0.18 + 0.64 * j / N;
     const x = Math.round((1 - v) * ((1 - u) * quad[0][0] + u * quad[1][0]) + v * ((1 - u) * quad[3][0] + u * quad[2][0]));
     const y = Math.round((1 - v) * ((1 - u) * quad[0][1] + u * quad[1][1]) + v * ((1 - u) * quad[3][1] + u * quad[2][1]));
     const k = (y * W + x) * 4;
-    conta[classePixel(data[k], data[k + 1], data[k + 2])]++;
+    const p = tintaPixel(data[k], data[k + 1], data[k + 2]);
+    conta[p.c]++;
+    if (p.c === 'giallo') sommaGialli += p.h;
     lum.push(L[y * W + x]);
   }
   lum.sort((a, b) => a - b);
@@ -150,10 +155,83 @@ function analizzaCasella(img, L, quad) {
   for (const c of ['blu', 'rosso', 'verde', 'giallo']) if (conta[c] > max) { max = conta[c]; colore = c; }
   const tot = lum.length;
   if (max < tot * 0.35) colore = 'bianco';
-  return { colore, quota: (colore === 'bianco' ? conta.bianco : max) / tot, inchiostro: scuri };
+  return { colore, quota: (colore === 'bianco' ? conta.bianco : max) / tot, inchiostro: scuri, tinta: conta.giallo ? sommaGialli / conta.giallo : null };
 }
 
-const TURNO = { verde: 'N', blu: 'R', rosso: 'F', giallo: 'M' };
+const TURNO = { verde: 'N', blu: 'R', rosso: 'F', giallo: 'M', arancio: 'FE' };
+
+// Giallo (mattina) o arancio (ferie)? Le tinte cambiano un po' tra un PDF e l'altro e nelle foto,
+// quindi guardo tutte le caselle gialle/arancio del foglio: se formano due gruppi ben separati,
+// quello con la tinta più bassa è l'arancio. Se c'è un gruppo solo, è arancio solo se è proprio arancio.
+export function sogliaArancio(tinte) {
+  const t = tinte.filter(x => x != null).sort((a, b) => a - b);
+  if (!t.length) return 0;
+  let buco = 0, dove = -1;
+  for (let i = 1; i < t.length; i++) if (t[i] - t[i - 1] > buco) { buco = t[i] - t[i - 1]; dove = i; }
+  // due gruppi, ma solo se quello basso è davvero arancio (in una foto con ombre il giallo può sembrare diviso in due)
+  if (buco >= 8 && dove > 0 && t[dove - 1] <= 42) return (t[dove - 1] + t[dove]) / 2;
+  return 38; // un solo gruppo: arancio solo sotto i 38 gradi (il giallo della mattina sta sopra i 45)
+}
+
+// La lettera dentro una casella gialla/arancio: M o F?
+// Non serve leggere davvero: la M ha due "gambe" (a sinistra e a destra in basso),
+// la F ha solo l'asta a sinistra e in basso a destra è vuota.
+export function lettera(L, W, quad, info) {
+  const xs = quad.map(p => p[0]), ys = quad.map(p => p[1]);
+  const cx0 = Math.min(...xs), cx1 = Math.max(...xs), cy0 = Math.min(...ys), cy1 = Math.max(...ys);
+  const x0 = Math.round(cx0 + (cx1 - cx0) * 0.14), x1 = Math.round(cx1 - (cx1 - cx0) * 0.14);
+  const y0 = Math.round(cy0 + (cy1 - cy0) * 0.14), y1 = Math.round(cy1 - (cy1 - cy0) * 0.14);
+  const w = x1 - x0, h = y1 - y0;
+  if (w < 6 || h < 6) return null;
+  const v = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) v.push(L[y * W + x]);
+  const ord = [...v].sort((a, b) => a - b);
+  const fondo = ord[Math.floor(ord.length * 0.7)], buio = ord[Math.floor(ord.length * 0.01)];
+  if (fondo - buio < 40) return null;
+  const soglia = fondo - Math.max(35, (fondo - buio) * 0.45);
+  const ink = v.map(l => l < soglia);
+  // tolgo i pezzi di bordo della tabella (colonne o righe quasi tutte scure)
+  const col = new Array(w).fill(0), riga = new Array(h).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (ink[y * w + x]) { col[x]++; riga[y]++; }
+  const bordoC = col.map(n => n > h * 0.85), bordoR = riga.map(n => n > w * 0.85);
+  // la lettera è il gruppo di colonne (e poi di righe) con più inchiostro; i pezzetti staccati ai lati si scartano
+  const gruppo = (prof, n) => {
+    let best = null, ini = -1, somma = 0, buchi = 0;
+    for (let i = 0; i <= n; i++) {
+      const p = i < n ? prof(i) : 0;
+      if (p > 0) { if (ini < 0) { ini = i; somma = 0; } somma += p; buchi = 0; }
+      else if (ini >= 0 && (++buchi > 1 || i === n)) {
+        const fine = i - buchi;
+        if (!best || somma > best.somma) best = { a: ini, b: fine, somma };
+        ini = -1; buchi = 0;
+      }
+    }
+    return best;
+  };
+  const pulito = (x, y) => ink[y * w + x] && !bordoC[x] && !bordoR[y];
+  const gc = gruppo(x => { let n = 0; for (let y = 0; y < h; y++) if (pulito(x, y)) n++; return n; }, w);
+  if (!gc) return null;
+  const gr = gruppo(y => { let n = 0; for (let x = gc.a; x <= gc.b; x++) if (pulito(x, y)) n++; return n; }, h);
+  if (!gr) return null;
+  const bx0 = gc.a, bx1 = gc.b, by0 = gr.a, by1 = gr.b;
+  const lw = bx1 - bx0 + 1, lh = by1 - by0 + 1;
+  if (lw < 3 || lh < 5) return null;
+  // quanto inchiostro in basso a sinistra e in basso a destra della lettera
+  const zona = (fx0, fx1) => {
+    let n = 0, t = 0;
+    for (let y = by0 + Math.floor(lh * 0.55); y <= by1; y++)
+      for (let x = bx0 + Math.floor(lw * fx0); x <= bx0 + Math.ceil(lw * fx1) - 1; x++) { t++; if (ink[y * w + x] && !bordoC[x] && !bordoR[y]) n++; }
+    return t ? n / t : 0;
+  };
+  const sx = zona(0, 0.3), dx = zona(0.7, 1);
+  if (info) Object.assign(info, { sx, dx, lw, lh, w, h, fondo, buio });
+  if (sx < 0.15) return null;
+  // la M è larga (quasi quadrata) con due gambe, la F è stretta e vuota in basso a destra
+  const r = dx / sx, forma = lw / lh;
+  if (r > 0.45 && forma > 0.85) return 'M';
+  if (r < 0.35 && forma < 0.8) return 'F';
+  return null;
+}
 
 // ---------- 4. Lettura completa ----------
 export function leggiTabella(tela) {
@@ -216,9 +294,7 @@ export function leggiTabella(tela) {
       const scritta = a.inchiostro > 0.03;
       let turno = TURNO[a.colore] || '', sicuro = a.quota > 0.55;
       if (a.colore === 'bianco') turno = scritta ? 'M' : '';
-      // giallo/arancio senza lettera: non so cosa sia, lo deve dire il titolare
-      if (a.colore === 'giallo' && !scritta) { turno = '?'; sicuro = false; }
-      celle.push({ turno, colore: a.colore, sicuro, scritta, q });
+      celle.push({ turno, colore: a.colore, sicuro, scritta, q, tinta: a.tinta });
     }
     const piene = celle.filter(c => c.turno).length;
     const haNome = nome.colore !== 'bianco' || nome.inchiostro > 0.03;
@@ -229,6 +305,31 @@ export function leggiTabella(tela) {
   }
   // righe dei dipendenti: con il nome e con la maggior parte dei giorni compilati
   const dipendenti = righe.filter(r => r.colorate >= 3 && !r.tuttiUguali && r.piene >= giorni * 0.5);
+  // caselle gialle/arancio: conta la LETTERA (anche a dicembre ci sono caselle arancio chiaro con la M).
+  // F = ferie, M = mattina. Se la lettera non si capisce, decide la tinta e la casella resta da controllare.
+  const gialle = dipendenti.flatMap(r => r.celle.filter(c => c.colore === 'giallo'));
+  const soglia = sogliaArancio(gialle.map(c => c.tinta));
+  for (const c of gialle) {
+    const tintaArancio = c.tinta != null && c.tinta < soglia;
+    if (tintaArancio) c.colore = 'arancio';
+    if (!c.scritta) { c.turno = '?'; c.sicuro = false; continue; }   // senza lettera: lo deve dire il titolare
+    const l = lettera(L, W, c.q);
+    if (l === 'F') { c.turno = 'FE'; c.colore = 'arancio'; }
+    else if (l === 'M') c.turno = 'M';
+    else { c.turno = tintaArancio ? 'FE' : 'M'; c.sicuro = false; }
+  }
+  // ad agosto i sabati e le domeniche dentro le ferie sono arancio ma senza lettera:
+  // un arancio vuoto attaccato (senza buchi) a caselle di ferie è anche lui ferie
+  for (const r of dipendenti) {
+    const arancio = j => j < r.celle.length && r.celle[j].colore === 'arancio';
+    for (let j = 0; j < r.celle.length; j++) {
+      if (!arancio(j)) continue;
+      let k = j; while (arancio(k + 1)) k++;
+      const blocco = r.celle.slice(j, k + 1);
+      if (blocco.some(c => c.turno === 'FE')) for (const c of blocco) if (c.turno === '?') { c.turno = 'FE'; c.sicuro = true; }
+      j = k;
+    }
+  }
   return { giorni, righe: dipendenti, tutte: righe, larghezza: W, altezza: H, angoli: [incrocio(vNomeSx, orizT[0] || oriz[0]), incrocio(vFine, orizT[orizT.length - 1] || oriz[oriz.length - 1])] };
 }
 

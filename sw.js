@@ -1,6 +1,6 @@
 // Service worker: permette all'app di funzionare anche offline.
 // Quando modifichi i file, cambia il numero di versione qui sotto.
-const CACHE = 'turni-v16';
+const CACHE = 'turni-v17';
 const LIBRERIE = 'turni-lib-1';        // lib/ (PDF.js, lettore scritte): non cambiano, restano tra un aggiornamento e l'altro
 const CONDIVISI = 'turni-condivisi';   // PDF arrivato da "Condividi"
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -16,7 +16,9 @@ const LOCAL = [
   './importa.js',
   './temi.js',
   './meteo.js',
-  './ocr.js'
+  './ocr.js',
+  './archivio.js',
+  './admin.js'
 ];
 const LIB_SUBITO = ['./lib/pdf.min.mjs', './lib/pdf.worker.min.mjs'];
 
@@ -30,7 +32,7 @@ self.addEventListener('install', event => {
     try {
       const res = await fetch(JSPDF, { mode: 'no-cors' });
       await cache.put(JSPDF, res);
-    } catch (e) { /* verrÃ  salvata al primo uso online */ }
+    } catch (e) { /* verrà salvata al primo uso online */ }
     self.skipWaiting();
   })());
 });
@@ -43,7 +45,7 @@ self.addEventListener('activate', event => {
   })());
 });
 
-// l'app chiede quale versione Ã¨ attiva (Impostazioni â€º Aggiorna l'app)
+// l'app chiede quale versione è attiva (Impostazioni › Aggiorna l'app)
 self.addEventListener('message', event => {
   if (event.data === 'versione' && event.source) event.source.postMessage({ versione: CACHE });
 });
@@ -53,7 +55,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   const scope = self.registration.scope;
 
-  // "Condividi â€º Turni" da WhatsApp: il telefono manda qui il PDF
+  // "Condividi › Turni" da WhatsApp: il telefono manda qui il PDF
   if (req.method === 'POST' && url.href.startsWith(scope) && url.pathname.endsWith('/condividi')) {
     event.respondWith((async () => {
       try {
@@ -65,7 +67,7 @@ self.addEventListener('fetch', event => {
             headers: { 'Content-Type': f.type || 'application/pdf', 'X-Nome': encodeURIComponent(f.name || 'turni.pdf') }
           }));
         }
-      } catch (e) { /* l'app dirÃ  che il file non Ã¨ arrivato */ }
+      } catch (e) { /* l'app dirà che il file non è arrivato */ }
       return Response.redirect(new URL('./?condiviso=1', scope).href, 303);
     })());
     return;
@@ -88,7 +90,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // file dell'app: prima la versione del sito (cosÃ¬ gli aggiornamenti arrivano subito),
+  // file dell'app: prima la versione del sito (così gli aggiornamenti arrivano subito),
   // la copia salvata solo senza internet o se il sito non risponde entro 4 secondi
   if (sameOrigin) {
     event.respondWith((async () => {
@@ -120,7 +122,7 @@ self.addEventListener('fetch', event => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(req, { ignoreSearch: true });
 
-    // jsPDF: usa subito la copia salvata (se c'Ã¨) e la aggiorna in background
+    // jsPDF: usa subito la copia salvata (se c'è) e la aggiorna in background
     const network = fetch(req).then(res => {
       if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone());
       return res;
