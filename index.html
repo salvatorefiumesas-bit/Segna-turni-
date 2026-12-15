@@ -91,6 +91,9 @@
     .p-turni .dentro { display: flex; flex-direction: column; gap: 10px; }
     .p-imp, .p-sq, .p-meteo { overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; overscroll-behavior: contain; }
     .p-imp::-webkit-scrollbar, .p-sq::-webkit-scrollbar, .p-meteo::-webkit-scrollbar { display: none; }
+    /* spazio in fondo: su alcuni telefoni la pagina finisce dietro le barre del browser/telefono,
+       così l'ultima voce si può sempre portare sopra il menu */
+    .p-imp .dentro::after, .p-sq .dentro::after, .p-meteo .dentro::after { content: ''; display: block; flex: none; height: calc(var(--menu-h) + 70px); }
 
     /* ---------- squadra ---------- */
     .p-sq .dentro { height: auto; min-height: 100%; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
