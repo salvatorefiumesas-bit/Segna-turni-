@@ -327,6 +327,74 @@
     }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+    /* ---------- schermata d'apertura ---------- */
+    /* alba sulla strada: cielo, sole che sorge, strada in prospettiva con le strisce che corrono,
+       coni che passano ai lati, lampeggiante arancione sopra l'icona */
+    .splash { position: fixed; inset: 0; z-index: 100; overflow: hidden; color: #fff; background: #120e2e;
+      transition: opacity .55s ease, transform .55s ease, visibility .55s; }
+    .splash.via { opacity: 0; transform: scale(1.08); visibility: hidden; }
+    .sp-cielo { position: absolute; left: 0; right: 0; top: 0; height: 60%; overflow: hidden;
+      background: linear-gradient(180deg, #120e2e 0%, #2e1f7a 36%, #5b3fd6 64%, #c0569b 86%, #fb923c 100%); }
+    .sp-stella { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff; animation: sp-brilla 1.6s ease-in-out infinite; }
+    .sp-sole { position: absolute; left: 50%; bottom: -78px; width: 170px; height: 170px; margin-left: -85px; border-radius: 50%;
+      background: radial-gradient(circle, #fff7cc 0%, #fde68a 35%, #fb923c 72%);
+      box-shadow: 0 0 60px 20px rgba(251,146,60,.55), 0 0 160px 70px rgba(251,146,60,.25);
+      animation: sp-alba 2.2s cubic-bezier(.2,.7,.2,1) both; }
+    .sp-terra { position: absolute; left: 0; right: 0; bottom: 0; height: 40%; overflow: hidden;
+      background: linear-gradient(180deg, #3a2466, #0f0b24 70%); perspective: 300px; perspective-origin: 50% 0; }
+    .sp-asfalto { position: absolute; left: 50%; bottom: 0; width: 92%; height: 420%; margin-left: -46%;
+      transform-origin: 50% 100%; transform: rotateX(76deg);
+      background: linear-gradient(90deg, transparent 0 3%, #e5e7eb 3% 5%, #2a2a3c 5% 95%, #e5e7eb 95% 97%, transparent 97%); }
+    .sp-asfalto::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2.6%; margin-left: -1.3%;
+      background: repeating-linear-gradient(180deg, #facc15 0 70px, transparent 70px 140px);
+      animation: sp-corsia .32s linear infinite; }
+    .sp-terra::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 35%; pointer-events: none;
+      background: linear-gradient(180deg, rgba(251,146,60,.55), transparent); }
+    .sp-cono { position: absolute; left: 50%; top: 60%; width: 44px; height: 52px; margin: -52px 0 0 -22px; transform-origin: 50% 100%; opacity: 0;
+      animation: sp-cono-sx 1.3s cubic-bezier(.6,0,1,.6) .3s infinite; }
+    .sp-cono.dx { animation-name: sp-cono-dx; animation-delay: .95s; }
+    .sp-centro { position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: env(safe-area-inset-top, 0px) 24px 56px; text-align: center; }
+    .sp-logo { position: relative; width: 104px; height: 104px; animation: sp-pop .8s cubic-bezier(.34,1.56,.64,1) both; }
+    .sp-logo img { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: 26px;
+      box-shadow: 0 20px 40px -14px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.18); }
+    .sp-fasci { position: absolute; z-index: 0; left: 50%; top: -6px; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(251,191,36,.6) 0deg, rgba(251,191,36,0) 30deg, rgba(251,191,36,0) 180deg, rgba(251,191,36,.6) 180deg, rgba(251,191,36,0) 210deg, rgba(251,191,36,0) 360deg);
+      -webkit-mask: radial-gradient(circle, #000 0 6%, rgba(0,0,0,.75) 22%, transparent 68%);
+      mask: radial-gradient(circle, #000 0 6%, rgba(0,0,0,.75) 22%, transparent 68%);
+      animation: sp-gira 1.1s linear infinite; }
+    .sp-faro { position: absolute; z-index: 2; left: 50%; top: -15px; width: 30px; height: 17px; margin-left: -15px; border-radius: 15px 15px 4px 4px;
+      background: radial-gradient(circle at 50% 70%, #fff7cc, #fbbf24 45%, #f59e0b); animation: sp-lampeggia .45s ease-in-out infinite alternate; }
+    .sp-faro::after { content: ''; position: absolute; left: -5px; right: -5px; bottom: -5px; height: 6px; border-radius: 3px; background: #334155; }
+    .sp-titolo { margin-top: 30px; font-size: 3.3rem; font-weight: 900; letter-spacing: -.03em; line-height: 1; text-shadow: 0 6px 24px rgba(0,0,0,.35); }
+    .sp-titolo span { display: inline-block; animation: sp-lettera .6s cubic-bezier(.34,1.56,.64,1) both; }
+    .sp-titolo span:nth-child(1) { animation-delay: .30s; } .sp-titolo span:nth-child(2) { animation-delay: .37s; }
+    .sp-titolo span:nth-child(3) { animation-delay: .44s; } .sp-titolo span:nth-child(4) { animation-delay: .51s; }
+    .sp-titolo span:nth-child(5) { animation-delay: .58s; }
+    .sp-riga { width: 64px; height: 4px; border-radius: 2px; margin-top: 14px; background: linear-gradient(90deg, #f59e0b, #facc15); transform-origin: center;
+      animation: sp-riga .5s .7s cubic-bezier(.2,.7,.2,1) both; }
+    .sp-sotto { margin-top: 12px; font-size: .84rem; font-weight: 800; text-transform: uppercase; letter-spacing: .22em;
+      background: linear-gradient(90deg, #fff 0 40%, #fde68a 50%, #fff 60% 100%); background-size: 250% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      animation: sp-allarga .9s .75s cubic-bezier(.2,.7,.2,1) both, sp-luccica 1.8s 1.4s linear infinite; }
+    @keyframes sp-brilla { 0%, 100% { opacity: .2; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.2); } }
+    @keyframes sp-alba { from { transform: translateY(100px); opacity: .2; } to { transform: none; opacity: 1; } }
+    @keyframes sp-corsia { from { background-position: 0 0; } to { background-position: 0 140px; } }
+    @keyframes sp-cono-sx { 0% { transform: translate(-8.5vw, 0) scale(.05); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(-50vw, 44vh) scale(1.7); opacity: 1; } }
+    @keyframes sp-cono-dx { 0% { transform: translate(8.5vw, 0) scale(.05); opacity: 0; } 12% { opacity: 1; } 100% { transform: translate(50vw, 44vh) scale(1.7); opacity: 1; } }
+    @keyframes sp-pop { from { transform: scale(.4) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes sp-gira { to { transform: rotate(360deg); } }
+    @keyframes sp-lampeggia { from { box-shadow: 0 0 6px 2px rgba(251,191,36,.45); filter: brightness(.85); } to { box-shadow: 0 0 24px 10px rgba(251,191,36,.95); filter: brightness(1.15); } }
+    @keyframes sp-lettera { from { opacity: 0; transform: translateY(-44px) rotate(-14deg) scale(.6); } to { opacity: 1; transform: none; } }
+    @keyframes sp-riga { from { transform: scaleX(0); } to { transform: none; } }
+    @keyframes sp-allarga { from { opacity: 0; letter-spacing: .7em; } to { opacity: 1; letter-spacing: .22em; } }
+    @keyframes sp-luccica { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .splash *, .splash *::before, .splash *::after { animation: none !important; }
+      .sp-cono { display: none; }
+    }
+
     /* schermi bassi: tutto un po' più compatto */
     @media (max-height: 700px) {
       .top { padding-bottom: 30px; }
@@ -340,6 +408,36 @@
   </style>
 </head>
 <body>
+  <!-- schermata d'apertura: resta circa due secondi e mezzo, poi sfuma (toccandola si chiude subito) -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <div class="sp-cielo">
+      <i class="sp-stella" style="left:12%;top:9%"></i><i class="sp-stella" style="left:28%;top:20%;animation-delay:.4s"></i>
+      <i class="sp-stella" style="left:46%;top:6%;animation-delay:.9s"></i><i class="sp-stella" style="left:67%;top:15%;animation-delay:.2s"></i>
+      <i class="sp-stella" style="left:84%;top:8%;animation-delay:1.1s"></i><i class="sp-stella" style="left:90%;top:27%;animation-delay:.6s"></i>
+      <i class="sp-stella" style="left:7%;top:31%;animation-delay:1.3s"></i><i class="sp-stella" style="left:58%;top:30%;animation-delay:.75s"></i>
+      <div class="sp-sole"></div>
+    </div>
+    <div class="sp-terra"><div class="sp-asfalto"></div></div>
+    <svg class="sp-cono" viewBox="0 0 44 52"><path d="M22 2 34 44H10Z" fill="#f97316"/><path d="M17.6 18h8.8l1.7 6H15.9z M14.6 30h14.8l1.7 6H12.9z" fill="#fff"/><rect x="3" y="43" width="38" height="7" rx="2.5" fill="#c2410c"/></svg>
+    <svg class="sp-cono dx" viewBox="0 0 44 52"><path d="M22 2 34 44H10Z" fill="#f97316"/><path d="M17.6 18h8.8l1.7 6H15.9z M14.6 30h14.8l1.7 6H12.9z" fill="#fff"/><rect x="3" y="43" width="38" height="7" rx="2.5" fill="#c2410c"/></svg>
+    <div class="sp-centro">
+      <div class="sp-logo"><span class="sp-fasci"></span><span class="sp-faro"></span><img src="icon-512.png" alt=""></div>
+      <div class="sp-titolo"><span>T</span><span>u</span><span>r</span><span>n</span><span>i</span></div>
+      <div class="sp-riga"></div>
+      <div class="sp-sotto">Manutenzione Stradale</div>
+    </div>
+  </div>
+  <script>
+    (() => {
+      const s = document.getElementById('splash'), t0 = Date.now();
+      let chiusa = false;
+      const chiudi = () => { if (chiusa) return; chiusa = true; s.classList.add('via'); setTimeout(() => s.remove(), 600); };
+      const dopo = () => setTimeout(chiudi, Math.max(0, 2500 - (Date.now() - t0)));
+      if (document.readyState === 'complete') dopo(); else window.addEventListener('load', dopo);
+      setTimeout(chiudi, 4500); // in ogni caso, anche se qualcosa tarda a caricare
+      s.addEventListener('click', chiudi);
+    })();
+  </script>
   <div class="app">
     <header class="top">
       <div class="top-riga">
