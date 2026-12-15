@@ -6,7 +6,7 @@
   const K_DATI = 'turni_meteo_v1';      // ultime previsioni scaricate
   const K_POS = 'turni_meteo_pos';      // { lat, lon, nome, fisso } (fisso = città scelta a mano)
   const K_ORARI = 'turni_meteo_orari';  // orari dei turni, per guardare il meteo delle ore giuste
-  const ORARI_BASE = { M: [7, 19], N: [19, 7] };
+  const ORARI_BASE = { M: [6.5, 14.5], N: [19, 7] }; // Mattina 6:30–14:30 (detto dal titolare il 15/12)
   const LIBERO = [8, 20];               // giorno libero: le ore di giorno
   const GIORNI = 7;                     // giorni nella lista e con l'iconcina nel calendario
   const VECCHIO = 30 * 60 * 1000;       // con la scheda aperta, dopo 30 minuti riscarico
@@ -23,8 +23,10 @@
   let dati = leggi(K_DATI);   // { quando, current, hourly, daily }
   let pos = leggi(K_POS);
   let orari = Object.assign({}, ORARI_BASE, leggi(K_ORARI) || {});
+  if (orari.M[0] === 7 && orari.M[1] === 19) orari.M = ORARI_BASE.M; // vecchio orario provvisorio della prima versione
   let opz = { turnoDi: () => '', haDipendente: () => false, cambiato: () => {}, toast: () => {}, aperta: () => false };
   let caricando = false, errore = '', cercando = false, risultati = null;
+  let aperto = null; // giorno aperto nella lista ("2026-12-17"): si vedono le sue ore
   let indice = {};
 
   function faiIndice() {
@@ -87,14 +89,16 @@
   };
   const lavoro = t => t === 'M' || t === 'N';
   const oreDi = t => lavoro(t) ? orari[t] : LIBERO;
+  // orari anche con le mezz'ore (6.5 = 6:30): prendo ogni ora che il turno tocca, anche in parte
+  const durataTurno = (a, b) => ((b - a + 24) % 24) || 24;
   function chiaviTurno(d, t) {
     const [a, b] = oreDi(t);
-    const durata = ((b - a + 24) % 24) || 24;
+    const inizio = Math.floor(a), quante = Math.ceil(a + durataTurno(a, b)) - inizio;
     const r = [];
-    for (let h = 0; h < durata; h++) r.push(chiaveOra(d, a + h));
+    for (let h = 0; h < quante; h++) r.push(chiaveOra(d, inizio + h));
     return r;
   }
-  const fineTurno = (d, t) => { const [a, b] = oreDi(t); const durata = ((b - a + 24) % 24) || 24; return new Date(d.getFullYear(), d.getMonth(), d.getDate(), a + durata); };
+  const fineTurno = (d, t) => { const [a, b] = oreDi(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, Math.round((a + durataTurno(a, b)) * 60)); };
   function riassunto(d, t) {
     if (!dati || !dati.hourly) return null;
     const idx = chiaviTurno(d, t).map(k => indice[k]).filter(i => i !== undefined);
@@ -226,7 +230,8 @@
   // ---------- disegno della scheda ----------
   const ora = ms => new Date(ms).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
   const oraIso = s => s ? s.slice(11, 16).replace(/^0/, '') : '';
-  const oreTurno = t => `${orari[t][0]}–${orari[t][1]}`;
+  const orario = h => Math.floor(h) + (h % 1 ? ':30' : '');
+  const oreTurno = t => `${orario(orari[t][0])}–${orario(orari[t][1])}`;
   function nomeGiorno(d) {
     const oggi = mezzanotte(new Date());
     const diff = Math.round((mezzanotte(d) - oggi) / 86400000);
@@ -311,30 +316,66 @@
     return `<div class="card me-avvisi"><b>⚠️ Attenzione nei tuoi turni</b><ul>${righe.join('')}</ul></div>`;
   }
 
+  // ore che cadono in un mio turno, dal giorno prima di "da" fino ad "a" (per sottolinearle)
+  function oreMie(da, a) {
+    const mie = {};
+    if (!opz.haDipendente()) return mie;
+    for (let k = 0; k < 40; k++) {
+      const x = mezzanotte(da); x.setDate(x.getDate() + k - 1);
+      if (x > a) break;
+      const t = opz.turnoDi(x);
+      if (lavoro(t)) chiaviTurno(x, t).forEach(c => { mie[c] = t; });
+    }
+    return mie;
+  }
+  // una casella della striscia delle ore
+  function cella(i, etichetta, mie, conVento) {
+    const H = dati.hourly, t = mie[H.time[i]];
+    const prob = H.precipitation_probability[i] || 0;
+    return `<div class="me-h${t ? ' tu ' + t : ''}">
+        <small>${etichetta}</small>
+        <span class="i">${icona(H.weather_code[i], !!H.is_day[i])}</span>
+        <b>${tondo(H.temperature_2m[i])}°</b>
+        <small class="pr">${prob >= 20 ? '💧' + prob + '%' : '&nbsp;'}</small>
+        ${conVento ? `<small class="ve">💨${Math.round(H.wind_gusts_10m[i] || 0)}</small>` : ''}
+      </div>`;
+  }
+  const legenda = mie => Object.keys(mie).length ? '<div class="me-leg"><i class="M"></i> le ore dei tuoi turni</div>' : '';
+
   function htmlOre() {
     const H = dati.hourly, adesso = new Date();
     const da = indice[chiaveOra(adesso, adesso.getHours())];
     if (da === undefined) return '';
-    // ore che cadono in un mio turno (ieri, oggi, domani), per segnarle
-    const mie = {};
-    if (opz.haDipendente()) for (let k = -1; k <= 1; k++) {
-      const d = mezzanotte(adesso); d.setDate(d.getDate() + k);
-      const t = opz.turnoDi(d);
-      if (lavoro(t)) chiaviTurno(d, t).forEach(c => { mie[c] = t; });
-    }
+    const domani = new Date(adesso); domani.setDate(domani.getDate() + 1);
+    const mie = oreMie(adesso, domani);
     let h = '';
-    for (let i = da; i < Math.min(da + 24, H.time.length); i++) {
-      const t = mie[H.time[i]];
-      const prob = H.precipitation_probability[i] || 0;
-      h += `<div class="me-h${t ? ' tu ' + t : ''}">
-        <small>${i === da ? 'Ora' : H.time[i].slice(11, 13)}</small>
-        <span class="i">${icona(H.weather_code[i], !!H.is_day[i])}</span>
-        <b>${tondo(H.temperature_2m[i])}°</b>
-        <small class="pr">${prob >= 20 ? '💧' + prob + '%' : '&nbsp;'}</small>
-      </div>`;
+    for (let i = da; i < Math.min(da + 24, H.time.length); i++) h += cella(i, i === da ? 'Ora' : H.time[i].slice(11, 13), mie, false);
+    return `<div class="card me-blocco"><h3>Prossime ore</h3><div class="me-ore">${h}</div>${legenda(mie)}</div>`;
+  }
+
+  // il giorno aperto nella lista: tutte le sue ore (con la notte, fino alla fine del turno il mattino dopo)
+  function htmlOreGiorno(d, t) {
+    const H = dati.hourly;
+    const da = indice[chiaveOra(d, 0)];
+    if (da === undefined) return '';
+    let n = 24;
+    if (lavoro(t)) n = Math.max(24, Math.ceil((fineTurno(d, t) - d) / 3600000));
+    const fine = Math.min(da + n, H.time.length);
+    const mie = oreMie(d, new Date(d.getTime() + n * 3600000));
+    // dove far partire la striscia: adesso (oggi), l'inizio del turno, oppure le 7
+    const adesso = new Date();
+    let vai = mezzanotte(d).getTime() === mezzanotte(adesso).getTime() ? adesso.getHours() : lavoro(t) ? Math.floor(oreDi(t)[0]) : 7;
+    vai = Math.max(0, Math.min(vai, fine - da - 1));
+    let h = '';
+    for (let i = da; i < fine; i++) {
+      const ora = H.time[i].slice(11, 13);
+      const altroGiorno = H.time[i].slice(0, 10) !== H.time[da].slice(0, 10);
+      const etich = altroGiorno && ora === '00'
+        ? new Date(H.time[i]).toLocaleDateString('it-IT', { weekday: 'short' }) + ' 00'
+        : ora;
+      h += cella(i, etich, mie, true);
     }
-    const leg = Object.keys(mie).length ? '<div class="me-leg"><i class="M"></i> le ore dei tuoi turni</div>' : '';
-    return `<div class="card me-blocco"><h3>Prossime ore</h3><div class="me-ore">${h}</div>${leg}</div>`;
+    return `<div class="me-giorno-ore"><div class="me-ore" data-vai="${vai}">${h}</div>${legenda(mie)}<div class="me-leg">💧 probabilità di pioggia · 💨 raffiche di vento in km/h</div></div>`;
   }
 
   function htmlGiorni() {
@@ -345,17 +386,19 @@
       const t = haDip ? opz.turnoDi(d) : '';
       const r = riassunto(d, t);
       if (!r) continue;
-      const etich = lavoro(t) ? `${NOMI[t]} ${oreTurno(t)}` : t ? NOMI[t] : (haDip ? 'Nessun turno' : '');
+      const etich = t ? NOMI[t] : (haDip ? 'Nessun turno' : '');
+      const sottoRiga = (lavoro(t) ? oreTurno(t) + ' · ' : '') + descr(r.code);
       const a = lavoro(t) ? avvisi(r) : [];
-      h += `<div class="me-riga">
-        <div class="me-g"><b>${nomeGiorno(d)}</b><small>${d.getDate()} ${d.toLocaleDateString('it-IT', { month: 'short' })}</small></div>
-        <div class="me-mezzo">${etich ? `<span class="me-t ${t ? CL(t) : 'vuoto'}">${etich}</span>` : ''}<small>${descr(r.code)}</small></div>
+      const g = chiaveOra(d, 0).slice(0, 10), su = aperto === g;
+      h += `<div class="me-riga${su ? ' aperta' : ''}" data-me="giorno" data-g="${g}" role="button" tabindex="0" aria-expanded="${su}">
+        <div class="me-g"><b>${nomeGiorno(d)}</b><small>${d.getDate()} ${d.toLocaleDateString('it-IT', { month: 'short' })} <span class="me-fr">›</span></small></div>
+        <div class="me-mezzo">${etich ? `<span class="me-t ${t ? CL(t) : 'vuoto'}">${etich}</span>` : ''}<small>${sottoRiga}</small></div>
         <span class="me-i">${icona(r.code, r.giorno)}</span>
         <div class="me-val"><b>${tondo(r.tmin)}° / ${tondo(r.tmax)}°</b>${r.prob >= 10 ? `<small>💧 ${r.prob}%</small>` : ''}<small>💨 ${Math.round(r.raffica)} km/h</small></div>
-      </div>${a.length ? `<div class="me-avv-riga">⚠️ ${a.join(' · ')}</div>` : ''}`;
+      </div>${a.length ? `<div class="me-avv-riga">⚠️ ${a.join(' · ')}</div>` : ''}${su ? htmlOreGiorno(d, t) : ''}`;
     }
     const titolo = haDip ? 'I tuoi turni' : 'Prossimi giorni';
-    const sotto = haDip ? 'Il tempo nelle ore di ogni turno; nei giorni liberi, dalle 8 alle 20. 💨 = raffiche di vento' : 'Scegli il tuo nome nella scheda Turni per vedere il meteo dei tuoi turni';
+    const sotto = (haDip ? 'Il tempo nelle ore di ogni turno; nei giorni liberi, dalle 8 alle 20. 💨 = raffiche di vento.' : 'Scegli il tuo nome nella scheda Turni per vedere il meteo dei tuoi turni.') + ' <b>Tocca un giorno per vederlo ora per ora.</b>';
     return `<div class="card me-blocco"><h3>${titolo}</h3><div class="me-sotto">${sotto}</div>${h}</div>`;
   }
 
@@ -387,13 +430,24 @@
     if (nuovaCerca && cercaAperta) nuovaCerca.open = true;
     const nuovo = box.querySelector('.me-form input');
     if (nuovo && testo) { nuovo.value = testo; if (fuoco) nuovo.focus(); }
+    // la striscia del giorno aperto parte dall'ora giusta (adesso, inizio del turno o le 7)
+    box.querySelectorAll('.me-ore[data-vai]').forEach(s => {
+      const c = s.children[+s.dataset.vai];
+      if (c) s.scrollLeft = c.offsetLeft - s.firstElementChild.offsetLeft;
+    });
+  }
+  function apriGiorno(g) {
+    aperto = aperto === g ? null : g;
+    disegna();
+    const dett = aperto && document.querySelector('#meteoCorpo .me-giorno-ore');
+    if (dett) dett.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   // ---------- orari dei turni ----------
   function finestraOrari() {
     const velo = document.createElement('div');
     velo.className = 'velo-nome';
-    const sel = (nome, v) => `<select name="${nome}">${Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === v ? ' selected' : ''}>${p2(h)}:00</option>`).join('')}</select>`;
+    const sel = (nome, v) => `<select name="${nome}">${Array.from({ length: 48 }, (_, k) => k / 2).map(h => `<option value="${h}"${h === v ? ' selected' : ''}>${p2(Math.floor(h))}:${h % 1 ? '30' : '00'}</option>`).join('')}</select>`;
     velo.innerHTML = `<div class="foglio">
       <h2>Orari dei turni</h2>
       <p>Servono per guardare il meteo nelle ore in cui lavori.</p>
@@ -430,6 +484,11 @@
       else if (a === 'aggiorna') { if (!navigator.onLine) opz.toast('Serve internet per aggiornare'); aggiorna(true); }
       else if (a === 'citta') scegliCitta(+b.dataset.i);
       else if (a === 'orari') finestraOrari();
+      else if (a === 'giorno') apriGiorno(b.dataset.g);
+    });
+    box.addEventListener('keydown', e => {
+      const r = e.target.closest && e.target.closest('[data-me="giorno"]');
+      if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); apriGiorno(r.dataset.g); }
     });
     box.addEventListener('submit', e => {
       e.preventDefault();
@@ -512,7 +571,8 @@
     .me-g b { font-size: .86rem; }
     .me-g small, .me-mezzo small, .me-val small { font-size: .68rem; color: var(--muted); }
     .me-mezzo { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
-    .me-t { font-size: .68rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; background: var(--soft); color: var(--muted); white-space: nowrap; }
+    .me-t { font-size: .68rem; font-weight: 800; border-radius: 999px; padding: 2px 8px; background: var(--soft); color: var(--muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .me-mezzo small { line-height: 1.3; }
     .me-t.M { background: var(--m-bg); color: var(--m-fg); } .me-t.N { background: var(--n-bg); color: var(--n-fg); }
     .me-t.F { background: var(--f-bg); color: var(--f-fg); } .me-t.R { background: var(--r-bg); color: var(--r-fg); }
     .me-t.P { background: var(--p-bg); color: var(--p-fg); }
@@ -520,6 +580,13 @@
     .me-val { width: 84px; flex: none; text-align: right; display: flex; flex-direction: column; }
     .me-val small { white-space: nowrap; }
     .me-val b { font-size: .86rem; }
+    .me-riga[data-me] { cursor: pointer; border-radius: 12px; transition: background .2s; }
+    .me-riga[data-me]:active { background: var(--soft); }
+    .me-riga.aperta { background: var(--soft); margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+    .me-fr { display: inline-block; font-weight: 800; color: var(--primary); transition: transform .25s var(--curva); }
+    .me-riga.aperta .me-fr { transform: rotate(90deg); }
+    .me-giorno-ore { padding: 2px 0 10px; }
+    .me-h .ve { font-size: .58rem; color: var(--muted); }
     .me-avv-riga { font-size: .72rem; font-weight: 700; color: var(--f-fg); background: var(--f-bg); border-radius: 10px; padding: 5px 9px; margin: -2px 0 6px; }
 
     .me-gps { width: 100%; }
