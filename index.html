@@ -660,6 +660,7 @@
             </div>
             <input type="file" id="restoreFile" accept="application/json,.json" hidden>
             <div class="saved" id="savedPill">✓ Salvataggio automatico attivo</div>
+            <p class="nota" id="memoriaStato" hidden></p>
             <p class="nota">I tuoi turni restano salvati su questo telefono. Quelli mandati dall'amministratore arrivano da soli quando c'è internet.</p>
 
             <div class="gruppo-titolo">Amministratore</div>
@@ -748,13 +749,17 @@
           } catch (e) { rej(e); }
         });
       },
+      // su alcuni telefoni la copia di sicurezza non risponde: dopo 2,5 secondi vado avanti senza (non resto bloccato)
       async get(k) {
-        const d = await this.open();
-        return new Promise(res => {
-          const q = d.transaction('kv').objectStore('kv').get(k);
-          q.onsuccess = () => res(q.result || null);
-          q.onerror = () => res(null);
-        });
+        const leggi = (async () => {
+          const d = await this.open();
+          return new Promise(res => {
+            const q = d.transaction('kv').objectStore('kv').get(k);
+            q.onsuccess = () => res(q.result || null);
+            q.onerror = () => res(null);
+          });
+        })().catch(() => null);
+        return Promise.race([leggi, new Promise(res => setTimeout(() => res(null), 2500))]);
       },
       async set(k, v) {
         const d = await this.open();
@@ -794,8 +799,28 @@
       toast(locked ? '🔒 Modifiche bloccate' : '🔓 Modifiche sbloccate');
     });
 
+    // Memoria "protetta": Chrome non la svuota da solo quando il telefono è pieno.
+    // La concede da solo alle app installate o con le notifiche attive; senza, può cancellare i turni.
+    async function controllaMemoria(chiedi) {
+      const el = $('memoriaStato');
+      if (!el || !navigator.storage || !navigator.storage.persisted) return;
+      let ok = false;
+      try {
+        ok = await navigator.storage.persisted();
+        if (!ok && chiedi && navigator.storage.persist) ok = await navigator.storage.persist();
+      } catch (e) { return; }
+      el.hidden = false;
+      el.textContent = ok
+        ? '🔒 Memoria protetta: il telefono non cancella i turni da solo.'
+        : '⚠️ Memoria non protetta: se il telefono si riempie, può cancellare i turni. Attiva le notifiche (così la protegge) e ogni tanto fai il Backup.';
+      el.style.color = ok ? '' : 'var(--f-fg)';
+    }
+
+    // finché i turni salvati non sono caricati non scrivo niente: così un calendario ancora vuoto non copre quelli veri
+    let caricati = false;
     function persist() {
-      const payload = { ts: Date.now(), db };
+      if (!caricati) return;
+      const payload = { ts: Date.now(), db, dip: currentEmployee }; // anche il nome, per ritrovarlo dalla copia di sicurezza
       const okLS = store.set(LS_KEY, JSON.stringify(payload));
       idb.set('db', payload).catch(() => {});
       document.dispatchEvent(new Event('turni-salvati')); // notifiche: il postino riceve i turni nuovi
@@ -812,6 +837,8 @@
       try { b = await idb.get('db'); } catch (e) {}
       const best = [a, b].filter(x => x && x.db).sort((x, y) => y.ts - x.ts)[0];
       db = best ? best.db : {};
+      // la copia principale era sparita (o più vecchia): la rifaccio subito da quella di sicurezza
+      if (best && best === b) store.set(LS_KEY, JSON.stringify(best));
 
       // Recupera eventuali dati della versione precedente
       try {
@@ -825,8 +852,8 @@
         }
       } catch (e) {}
 
-      // Chiede al browser di non cancellare i dati
-      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+      // Chiede al browser di non cancellare i dati (e in Impostazioni dice se è protetta)
+      controllaMemoria(true);
 
       // nomi con turni salvati che non sono più nell'elenco (es. il vecchio "DIPENDENTE 23"): li tengo
       const extra = [...new Set(Object.keys(db).map(k => k.split('|')[0]))].filter(n => n && !employeesList.includes(n));
@@ -834,9 +861,14 @@
         employeesList.push(n);
         const o = document.createElement('option'); o.value = n; o.textContent = n; select.appendChild(o);
       });
-      if (!currentEmployee && lastEmp && employeesList.includes(lastEmp)) { select.value = lastEmp; currentEmployee = lastEmp; }
+      const nomeSalvato = lastEmp || (best && best.dip) || '';
+      if (!currentEmployee && nomeSalvato && employeesList.includes(nomeSalvato)) {
+        select.value = nomeSalvato; currentEmployee = nomeSalvato;
+        store.set('turni_ultimo_dipendente', nomeSalvato);
+      }
+      caricati = true;
 
-      await caricaSquadra();
+      try { await caricaSquadra(); } catch (e) { squadra = {}; }
       if (best) $('savedPill').textContent = '✓ Dati caricati';
       applyLock();
       load();
@@ -874,7 +906,9 @@
     select.addEventListener('change', e => {
       currentEmployee = e.target.value;
       store.set('turni_ultimo_dipendente', currentEmployee);
+      persist(); // il nome scelto va anche nella copia di sicurezza
       load();
+      controllaMemoria(true);
     });
 
     // --- Navigazione mesi ---
@@ -1184,6 +1218,7 @@
       if (i === S_METEO && window.Meteo) Meteo.apri();
       if (i === S_MSG) apriMessaggi();
       if (i === S_IMP && typeof mostraVersione === 'function') mostraVersione();
+      if (i === S_IMP) controllaMemoria(false);
       document.querySelectorAll('.voce-menu').forEach(b => {
         const on = +b.dataset.scheda === i;
         b.classList.toggle('attiva', on);
@@ -1405,7 +1440,8 @@
         if (scheda === 1) disegnaSquadra();
       },
       riceviTurni: forza => riceviTurni(forza),
-      chiedi
+      chiedi,
+      controllaMemoria
     };
 
     // --- Turni in comune: l'amministratore li manda (Area amministratore), qui arrivano da soli ---

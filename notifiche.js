@@ -104,6 +104,8 @@ export async function attiva(nome) {
   if (!r.ok) { salva({ attive: false }); return { ok: false, motivo: 'postino' }; }
   const s = leggi(); s.inviato = Date.now(); salva(s);
   const p = await post('/prova', { token }).catch(() => ({ ok: false }));
+  // con le notifiche attive Chrome protegge la memoria dell'app: lo richiedo subito
+  try { if (T().controllaMemoria) T().controllaMemoria(true); } catch (e) {}
   return { ok: true, prova: p.ok };
 }
 
