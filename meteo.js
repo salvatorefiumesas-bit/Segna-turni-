@@ -163,24 +163,48 @@
   function chiediPosizione() {
     return new Promise((ok, no) => {
       if (!navigator.geolocation) { no({ code: 0 }); return; }
-      navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+      navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: false, timeout: 15000, maximumAge: 2 * 60 * 1000 });
     });
+  }
+  // il telefono ha già dato il permesso? (così chiedo la posizione senza far comparire nessuna domanda)
+  async function permessoDato() {
+    try { return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch (e) { return false; }
+  }
+  const lontano = (a, lat, lon) => Math.abs(a.lat - lat) + Math.abs(a.lon - lon) > 0.03; // circa 3 km
+
+  // riguarda dove sei: se ti sei spostato (o il meteo è vecchio) lo riscarico subito
+  let ultimoControllo = 0;
+  async function controllaPosizione(ogni) {
+    if (!pos || pos.fisso || caricando || !navigator.onLine) return;
+    if (Date.now() - ultimoControllo < ogni) return;
+    ultimoControllo = Date.now();
+    let c;
+    try { c = await chiediPosizione(); } catch (e) {
+      // posizione non disponibile adesso: almeno non tengo un meteo troppo vecchio
+      if (!dati || Date.now() - dati.quando > VECCHIO) aggiorna(false);
+      return;
+    }
+    const lat = +c.latitude.toFixed(2), lon = +c.longitude.toFixed(2);
+    if (lontano(pos, lat, lon) || !dati || Date.now() - dati.quando > VECCHIO) aggiorna(false, false, { lat, lon });
+    else { pos.quando = Date.now(); scrivi(K_POS, pos); disegna(); }
   }
 
   // conGps: chiede di nuovo la posizione al telefono (solo se non è stata scelta una città a mano)
   // forzaGps: l'utente ha toccato "Usa la mia posizione" (anche se prima aveva scelto una città)
-  async function aggiorna(conGps, forzaGps) {
+  // gia: posizione appena letta da controllaPosizione (non la richiedo di nuovo)
+  async function aggiorna(conGps, forzaGps, gia) {
     if (caricando) return;
     caricando = true; errore = '';
     disegna();
     try {
-      if (!pos || forzaGps || (conGps && !pos.fisso)) {
+      if (gia || !pos || forzaGps || (conGps && !pos.fisso)) {
         try {
-          const c = await chiediPosizione();
+          const c = gia ? { latitude: gia.lat, longitude: gia.lon } : await chiediPosizione();
           const lat = +c.latitude.toFixed(2), lon = +c.longitude.toFixed(2);
-          const spostato = !pos || pos.fisso || Math.abs(pos.lat - lat) + Math.abs(pos.lon - lon) > 0.03;
+          const spostato = !pos || pos.fisso || lontano(pos, lat, lon);
           const nome = spostato || !pos.nome ? await nomePosto(lat, lon) : pos.nome;
-          pos = { lat, lon, nome, fisso: false };
+          pos = { lat, lon, nome, fisso: false, quando: Date.now() };
+          ultimoControllo = Date.now();
           scrivi(K_POS, pos);
         } catch (e) {
           if (!pos) { errore = e && e.code === 1 ? 'negata' : 'posizione'; return; }
@@ -295,7 +319,7 @@
           <span>💧 ${Math.round(c.relative_humidity_2m)}%</span>
           ${alba ? `<span>🌅 ${alba}</span><span>🌇 ${tram}</span>` : ''}
         </div>
-        <div class="me-quando">${caricando ? 'Aggiorno…' : (vecchi ? '⚠️ ' : '') + 'Aggiornato ' + (mezzanotte(dati.quando).getTime() === mezzanotte(new Date()).getTime() ? 'alle ' : 'il ' + new Date(dati.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' alle ') + ora(dati.quando)}${errore === 'offline' ? ' · senza internet' : errore === 'rete' ? ' · aggiornamento non riuscito' : ''}</div>
+        <div class="me-quando">${caricando ? 'Aggiorno…' : (vecchi ? '⚠️ ' : '') + 'Aggiornato ' + (mezzanotte(dati.quando).getTime() === mezzanotte(new Date()).getTime() ? 'alle ' : 'il ' + new Date(dati.quando).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' alle ') + ora(dati.quando)}${errore === 'offline' ? ' · senza internet' : errore === 'rete' ? ' · aggiornamento non riuscito' : ''}${!caricando && pos && !pos.fisso && pos.quando ? '<br>📍 Posizione controllata alle ' + ora(pos.quando) : ''}</div>
       </div>`;
   }
 
@@ -501,17 +525,22 @@
   function apri() {
     collega();
     disegna();
-    if (pos && !caricando && (!dati || Date.now() - dati.quando > VECCHIO) && navigator.onLine) aggiorna(true);
+    if (!pos || caricando || !navigator.onLine) return;
+    if (pos.fisso) { if (!dati || Date.now() - dati.quando > VECCHIO) aggiorna(false); return; }
+    controllaPosizione(60 * 1000); // ogni volta che apri la scheda (al massimo una volta al minuto)
   }
 
   function init(o) {
     Object.assign(opz, o || {});
     collega();
     disegna();
-    // all'avvio aggiorno solo se il meteo è già attivo, con l'ultima posizione (senza chiedere il permesso)
-    const controlla = () => {
+    // all'avvio e quando l'app torna davanti: se il permesso c'è già riguardo la posizione (senza domande),
+    // altrimenti aggiorno solo un meteo vecchio con l'ultima posizione
+    const controlla = async () => {
       if (opz.aperta()) { apri(); return; }
-      if (pos && !caricando && navigator.onLine && (!dati || Date.now() - dati.quando > VECCHIO_AVVIO)) aggiorna(false);
+      if (!pos || caricando || !navigator.onLine) return;
+      if (!pos.fisso && await permessoDato()) controllaPosizione(5 * 60 * 1000);
+      else if (!dati || Date.now() - dati.quando > VECCHIO_AVVIO) aggiorna(false);
     };
     controlla();
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') controlla(); });
