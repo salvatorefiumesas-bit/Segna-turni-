@@ -71,7 +71,7 @@ export async function sincronizza() {
   }
   if (navigator.onLine === false) return;
   if (inCorso) return inCorso;
-  inCorso = (async () => {
+  const lavoro = (async () => {
     try {
       if (!s.token || Date.now() - (s.quandoToken || 0) > SETTE_GIORNI) {
         const nuovo = await prendiToken();
@@ -82,9 +82,11 @@ export async function sincronizza() {
       if (r.ok) s.inviato = Date.now();
       salva(s);
     } catch (e) { /* senza internet: riprovo alla prossima apertura */ }
-    finally { inCorso = null; }
   })();
-  return inCorso;
+  // "libero" solo a lavoro finito (anche se finisce subito)
+  inCorso = lavoro;
+  lavoro.finally(() => { if (inCorso === lavoro) inCorso = null; });
+  return lavoro;
 }
 
 let attesa = 0;

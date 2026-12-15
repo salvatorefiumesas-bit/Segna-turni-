@@ -647,6 +647,11 @@
 
             <div class="gruppo-titolo">Dati</div>
             <div class="gruppo">
+              <button class="voce" id="copiaBtn">
+                <span class="ico">☁️</span>
+                <span class="testo"><b>Copia su internet</b><small id="copiaSotto">Spenta: i turni sono solo su questo telefono</small></span>
+                <span class="freccia">›</span>
+              </button>
               <button class="voce" id="backupBtn">
                 <span class="ico">⬇</span>
                 <span class="testo"><b>Backup dei dati</b><small>Scarica una copia di tutti i turni</small></span>
@@ -1441,7 +1446,28 @@
       },
       riceviTurni: forza => riceviTurni(forza),
       chiedi,
-      controllaMemoria
+      controllaMemoria,
+      // Copia su internet (copia.js): tutti i mesi di un nome, e rimetterli sul telefono
+      tuttiDi(nome) {
+        const out = {};
+        for (const k of Object.keys(db)) {
+          const [n, y, m] = k.split('|');
+          if (n === nome && Array.isArray(db[k]) && db[k].some(Boolean)) out[`${y}|${m}`] = db[k];
+        }
+        return out;
+      },
+      mettiMesi(nome, mesi) {
+        for (const [ym, arr] of Object.entries(mesi)) db[`${nome}|${ym}`] = arr.slice();
+        persist();
+        load();
+      },
+      scegliNome(nome) {
+        if (!nome || currentEmployee === nome) return;
+        aggiungiNomi([nome]);
+        select.value = nome; currentEmployee = nome;
+        store.set('turni_ultimo_dipendente', nome);
+        persist(); load();
+      }
     };
 
     // --- Turni in comune: l'amministratore li manda (Area amministratore), qui arrivano da soli ---
@@ -1672,6 +1698,27 @@
       try { (await import('./notifiche.js')).apri(); }
       catch (e) { console.error(e); toast('Notifiche non disponibili: serve internet'); }
     });
+    // --- Copia su internet (copia.js): Impostazioni › Dati ---
+    const COPIA_KEY = 'turni_copia_v1';
+    const copiaStato = () => { try { return JSON.parse(store.get(COPIA_KEY)) || {}; } catch (e) { return {}; } };
+    (() => { const s = copiaStato(); if (s.attiva) $('copiaSotto').textContent = s.problema ? `⚠️ ${s.nome}: tocca per rimettere il codice` : `Attiva per ${s.nome}`; })();
+    $('copiaBtn').addEventListener('click', async () => {
+      try { (await import('./copia.js')).apri(); }
+      catch (e) { console.error(e); toast('Copia su internet non disponibile: serve internet'); }
+    });
+    // telefono senza turni (nuovo, o svuotato): propongo una volta di riprenderli dalla copia
+    async function proponiRecupero() {
+      if (copiaStato().attiva || Object.keys(db).length || store.get('turni_chiesto_recupero')) return;
+      store.set('turni_chiesto_recupero', '1');
+      if (document.querySelector('.velo-nome, .adm-velo, .imp-velo')) return;
+      const si = await chiedi({
+        titolo: '☁️ Avevi salvato i turni su internet?',
+        testo: 'Su questo telefono non ci sono turni. Se avevi attivato la "Copia su internet", li riprendi con il tuo nome e il tuo codice.',
+        no: 'No', si: 'Recupera'
+      });
+      if (si) { try { (await import('./copia.js')).apriRecupera(); } catch (e) { toast('Serve internet'); } }
+    }
+
     // tocco su una notifica: apre la scheda giusta (#messaggi, #turni-AAAA-MM, #turni)
     function apriDa(dove) {
       if (!dove) return;
@@ -1762,6 +1809,8 @@
       try { h = sessionStorage.getItem('turni_apri'); sessionStorage.removeItem('turni_apri'); } catch (e) {}
       if (h) apriDa(h);
       if (notifAttive()) import('./notifiche.js').then(m => m.avvia()).catch(() => {});
+      if (copiaStato().attiva) import('./copia.js').then(m => m.avvia()).catch(() => {});
+      else if (!h) setTimeout(proponiRecupero, 2500);
     });
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.apri) dati.then(() => apriDa(e.data.apri)); });
     select.addEventListener('change', () => { if (currentEmployee) riceviTurni(true); });
