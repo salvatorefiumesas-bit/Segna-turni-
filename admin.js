@@ -10,6 +10,8 @@ const FIRME = 'turni_admin_firme';
 const COLORI = { M: 'var(--m-dot)', N: 'var(--n-dot)', F: 'var(--f-dot)', R: 'var(--r-dot)', FE: 'var(--fe-dot)', '?': '#9ca3af', '': 'var(--border)' };
 const CICLO = ['M', 'N', 'F', 'R', 'FE', ''];
 const SALTA = '__salta', ALTRO = '__altro';
+// il postino (Cloudflare) guarda subito l'archivio e manda le notifiche: se non risponde, ci pensa lui entro 5 minuti
+const svegliaPostino = () => { fetch('https://turni-postino.radar-guardiano.workers.dev/controlla', { method: 'POST' }).catch(() => {}); };
 
 const css = `
 .adm-velo{position:fixed;inset:0;background:var(--bg);z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -172,6 +174,7 @@ async function menu() {
     manda.disabled = true; manda.textContent = 'Mando…';
     try {
       await A.mandaAvviso(sessione, t);
+      svegliaPostino();
       testo.value = ''; conta.textContent = '0 / 1000';
       T.toast('✓ Avviso mandato a tutti');
       disegnaAvvisi(inviati);
@@ -406,6 +409,7 @@ function revisione(st) {
       let esiste = null; try { esiste = await A.leggiMese(st.anno, st.mese); } catch (e) { /* lo scopro scrivendo */ }
       if (esiste && !confirm(`${T.MONTHS[st.mese]} ${st.anno} era già stato mandato: lo sostituisco con questo?`)) { revisione(st); return; }
       await A.scriviMese(sessione, st.anno, st.mese, gm, dati);
+      svegliaPostino();
       // la forma dei nomi, per riconoscerli da soli la prossima volta
       const f = leggiFirme(); manda.forEach(r => { f[r.nome] = r.firma; });
       try { localStorage.setItem(FIRME, JSON.stringify(f)); } catch (e) { /* pieno */ }

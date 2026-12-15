@@ -622,6 +622,15 @@
               </button>
             </div>
 
+            <div class="gruppo-titolo">Notifiche</div>
+            <div class="gruppo">
+              <button class="voce" id="notifBtn">
+                <span class="ico">🔔</span>
+                <span class="testo"><b>Notifiche</b><small id="notifSotto">Spente: tocca per attivarle</small></span>
+                <span class="freccia">›</span>
+              </button>
+            </div>
+
             <div class="gruppo-titolo">App</div>
             <div class="gruppo">
               <button class="voce" id="aggiornaBtn">
@@ -784,6 +793,7 @@
       const payload = { ts: Date.now(), db };
       const okLS = store.set(LS_KEY, JSON.stringify(payload));
       idb.set('db', payload).catch(() => {});
+      document.dispatchEvent(new Event('turni-salvati')); // notifiche: il postino riceve i turni nuovi
       const pill = $('savedPill');
       if (pill) {
         const t = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
@@ -1579,6 +1589,24 @@
       catch (e) { console.error(e); toast('Area amministratore non disponibile: serve internet'); }
     });
 
+    // --- Notifiche (notifiche.js): Impostazioni › Notifiche ---
+    const NOTIF_KEY = 'turni_notifiche_v1';
+    const notifAttive = () => { try { return !!(JSON.parse(store.get(NOTIF_KEY)) || {}).attive; } catch (e) { return false; } };
+    (() => { try { const s = JSON.parse(store.get(NOTIF_KEY)) || {}; if (s.attive) $('notifSotto').textContent = `Attive per ${s.nome} · turno di domani alle 18`; } catch (e) {} })();
+    $('notifBtn').addEventListener('click', async () => {
+      try { (await import('./notifiche.js')).apri(); }
+      catch (e) { console.error(e); toast('Notifiche non disponibili: serve internet'); }
+    });
+    // tocco su una notifica: apre la scheda giusta (#messaggi, #turni-AAAA-MM, #turni)
+    function apriDa(dove) {
+      if (!dove) return;
+      if (dove === 'messaggi') { vaiA(S_MSG); return; }
+      const m = dove.match(/^turni-(\d{4})-(\d{2})$/);
+      if (m) { viewYear = +m[1]; viewMonth = +m[2] - 1; load(); riceviTurni(true); }
+      else if (dove === 'turni') { const o = new Date(); viewYear = o.getFullYear(); viewMonth = o.getMonth(); load(); }
+      vaiA(0);
+    }
+
     let fileInAttesa = null; // PDF arrivato da "Condividi" prima di scegliere il dipendente
     async function apriImportazione(file) {
       if (!currentEmployee) {
@@ -1649,6 +1677,18 @@
     // (prima i turni, poi gli avvisi: così le finestrelle non si sovrappongono)
     const riceviTutto = forza => riceviTurni(forza).finally(() => riceviAvvisi(forza));
     dati.then(() => riceviTutto(true));
+    // la scheda chiesta dalla notifica resta da parte finché non è aperta (anche se la pagina si ricarica subito)
+    if (location.hash.length > 1) {
+      try { sessionStorage.setItem('turni_apri', location.hash.slice(1)); } catch (e) {}
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    dati.then(() => {
+      let h = null;
+      try { h = sessionStorage.getItem('turni_apri'); sessionStorage.removeItem('turni_apri'); } catch (e) {}
+      if (h) apriDa(h);
+      if (notifAttive()) import('./notifiche.js').then(m => m.avvia()).catch(() => {});
+    });
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.apri) dati.then(() => apriDa(e.data.apri)); });
     select.addEventListener('change', () => { if (currentEmployee) riceviTurni(true); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') riceviTutto(false); });
     window.addEventListener('online', () => riceviTutto(true));

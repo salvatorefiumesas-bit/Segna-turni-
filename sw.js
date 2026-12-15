@@ -1,6 +1,6 @@
 // Service worker: permette all'app di funzionare anche offline.
 // Quando modifichi i file, cambia il numero di versione qui sotto.
-const CACHE = 'turni-v19';
+const CACHE = 'turni-v20';
 const LIBRERIE = 'turni-lib-1';        // lib/ (PDF.js, lettore scritte): non cambiano, restano tra un aggiornamento e l'altro
 const CONDIVISI = 'turni-condivisi';   // PDF arrivato da "Condividi"
 const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
@@ -18,7 +18,8 @@ const LOCAL = [
   './meteo.js',
   './ocr.js',
   './archivio.js',
-  './admin.js'
+  './admin.js',
+  './notifiche.js'
 ];
 const LIB_SUBITO = ['./lib/pdf.min.mjs', './lib/pdf.worker.min.mjs'];
 
@@ -48,6 +49,41 @@ self.addEventListener('activate', event => {
 // l'app chiede quale versione è attiva (Impostazioni › Aggiorna l'app)
 self.addEventListener('message', event => {
   if (event.data === 'versione' && event.source) event.source.postMessage({ versione: CACHE });
+});
+
+// --- Notifiche dal postino dei turni (Firebase): arriva solo il testo, la notifica la mostro io ---
+self.addEventListener('push', event => {
+  let p = {};
+  try { p = event.data ? event.data.json() : {}; } catch (e) { p = { data: { testo: event.data ? event.data.text() : '' } }; }
+  const d = Object.assign({}, p.data || {});
+  const n = p.notification || {};
+  const titolo = d.titolo || n.title || 'I miei turni';
+  const testo = d.testo || n.body || '';
+  const tag = d.tipo === 'promemoria' ? 'promemoria'
+    : d.tipo === 'avviso' ? 'avviso-' + (d.id || '')
+    : d.tipo === 'turni' ? 'turni-' + (d.mese || '') : 'turni-app';
+  event.waitUntil(self.registration.showNotification(titolo, {
+    body: testo, tag, data: d,
+    icon: new URL('./icon-192.png', self.registration.scope).href,
+    badge: new URL('./icon-192.png', self.registration.scope).href
+  }));
+});
+
+// tocco sulla notifica: apro l'app (o la porto davanti) nella scheda giusta
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const d = event.notification.data || {};
+  const dove = d.tipo === 'avviso' ? 'messaggi' : d.tipo === 'turni' && d.mese ? 'turni-' + d.mese : 'turni';
+  event.waitUntil((async () => {
+    const scope = self.registration.scope;
+    const finestre = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const app = finestre.find(c => c.url.startsWith(scope));
+    if (app) {
+      app.postMessage({ apri: dove });
+      try { return await app.focus(); } catch (e) { /* alcuni telefoni non lo permettono */ }
+    }
+    return self.clients.openWindow(new URL('./#' + dove, scope).href);
+  })());
 });
 
 self.addEventListener('fetch', event => {
