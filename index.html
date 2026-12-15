@@ -152,6 +152,11 @@
     .velo-nome p { margin: 0 0 12px; font-size: .84rem; color: var(--muted); }
     .velo-nome img { display: block; max-width: 100%; height: 38px; margin: 0 0 12px; border-radius: 8px; background: #fff; }
     .velo-nome .bottoni { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 14px; }
+    .velo-chiedi { z-index: 90; }
+    .velo-chiedi p { font-size: .92rem; color: var(--text); line-height: 1.45; margin-bottom: 8px; }
+    .velo-chiedi .citazione { white-space: pre-wrap; word-break: break-word; max-height: 40vh; overflow-y: auto; background: var(--soft); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; font-size: .92rem; line-height: 1.45; margin: 4px 0 6px; }
+    .velo-chiedi .campo { width: 100%; box-sizing: border-box; padding: 12px 14px; font: inherit; font-size: 1rem; color: var(--text); background: var(--soft); border: 1px solid var(--border); border-radius: 14px; outline: none; margin-top: 4px; }
+    .velo-chiedi .campo:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.2); }
 
     /* bottoni della finestra "Turni dal PDF" */
     .btn {
@@ -1006,6 +1011,39 @@
       if (testo != null) e.textContent = testo;
       return e;
     }
+    // --- Finestre di conferma nello stile dell'app (al posto di quelle grigie del browser) ---
+    // chiedi({ titolo, testo, citazione, si, no }) → true/false ; con campo: { campo: 'valore iniziale' } → testo o null
+    function chiedi(o) {
+      return new Promise(fatto => {
+        const velo = nodo('div', 'velo-nome velo-chiedi');
+        const foglio = nodo('div', 'foglio');
+        velo.append(foglio);
+        foglio.append(nodo('h2', '', o.titolo));
+        if (o.testo) String(o.testo).split('\n').filter(Boolean).forEach(r => foglio.append(nodo('p', '', r)));
+        if (o.citazione) foglio.append(nodo('div', 'citazione', o.citazione));
+        let input = null;
+        if (o.campo != null) {
+          input = nodo('input', 'campo');
+          input.type = 'text'; input.value = o.campo; input.autocapitalize = 'characters';
+          foglio.append(input);
+        }
+        const no = nodo('button', 'btn btn-ghost', o.no || 'Annulla');
+        const si = nodo('button', 'btn btn-primary', o.si || 'Ok');
+        const fine = v => { velo.remove(); document.removeEventListener('keydown', tasto); fatto(v); };
+        const conferma = () => fine(input ? (input.value.trim() || null) : true);
+        const annulla = () => fine(input ? null : false);
+        const tasto = e => { if (e.key === 'Escape') annulla(); else if (e.key === 'Enter' && input) conferma(); };
+        no.addEventListener('click', annulla);
+        si.addEventListener('click', conferma);
+        velo.addEventListener('click', e => { if (e.target === velo) annulla(); });
+        document.addEventListener('keydown', tasto);
+        const b = nodo('div', 'bottoni'); b.append(no, si);
+        foglio.append(b);
+        document.body.append(velo);
+        if (input) setTimeout(() => { input.focus(); input.select(); }, 50);
+      });
+    }
+
     function vaiAlGiorno(d) { sqData = mezzanotte(d); disegnaSquadra(); }
     $('sqPrima').addEventListener('click', () => { const d = new Date(sqData); d.setDate(d.getDate() - 1); vaiAlGiorno(d); });
     $('sqDopo').addEventListener('click', () => { const d = new Date(sqData); d.setDate(d.getDate() + 1); vaiAlGiorno(d); });
@@ -1201,10 +1239,10 @@
     }
 
     // --- Svuota mese ---
-    $('clearBtn').addEventListener('click', () => {
+    $('clearBtn').addEventListener('click', async () => {
       if (locked) { toast('🔒 Modifiche bloccate'); return; }
       if (serveDipendente()) return;
-      if (!confirm(`Svuotare i turni di ${currentEmployee} per ${MONTHS[viewMonth]} ${viewYear}?`)) return;
+      if (!await chiedi({ titolo: '🗑 Svuotare il mese?', testo: `Tolgo tutti i turni di ${currentEmployee} per ${MONTHS[viewMonth]} ${viewYear}.`, si: 'Svuota' })) return;
       currentShifts = currentShifts.map(() => '');
       save();
       render();
@@ -1366,7 +1404,8 @@
         salvaSquadraTutta();
         if (scheda === 1) disegnaSquadra();
       },
-      riceviTurni: forza => riceviTurni(forza)
+      riceviTurni: forza => riceviTurni(forza),
+      chiedi
     };
 
     // --- Turni in comune: l'amministratore li manda (Area amministratore), qui arrivano da soli ---

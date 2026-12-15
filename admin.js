@@ -170,7 +170,7 @@ async function menu() {
   manda.addEventListener('click', async () => {
     const t = testo.value.trim();
     if (!t) { testo.focus(); return; }
-    if (!confirm('Mando questo avviso a tutti i colleghi?\n\n' + t)) return;
+    if (!await T.chiedi({ titolo: '📢 Mando l\'avviso a tutti?', testo: 'Arriva a tutti i colleghi, nella scheda Messaggi e come notifica:', citazione: t, si: 'Manda a tutti' })) return;
     manda.disabled = true; manda.textContent = 'Mando…';
     try {
       await A.mandaAvviso(sessione, t);
@@ -223,10 +223,11 @@ async function menu() {
       el('span', {}, el('b', {}, `${T.MONTHS[f.mese]} ${f.anno}`), el('br'), el('small', {}, `mandato il ${quando} · ${f.righe.length} colleghi`)),
       el('button', {
         onclick: async ev => {
-          if (!confirm(`Tolgo ${T.MONTHS[f.mese]} ${f.anno} dall'archivio?\nChi l'ha già ricevuto tiene i turni sul telefono; chi non l'ha ancora aperto non lo riceverà.`)) return;
-          ev.target.disabled = true;
+          const bottone = ev.currentTarget;
+          if (!await T.chiedi({ titolo: `🗑 Tolgo ${T.MONTHS[f.mese]} ${f.anno}?`, testo: 'Chi l\'ha già ricevuto tiene i turni sul telefono.\nChi non ha ancora aperto l\'app non lo riceverà.', si: 'Togli' })) return;
+          bottone.disabled = true;
           try { await A.cancellaMese(sessione, f.anno, f.mese); T.toast('Mese tolto'); menu(); }
-          catch (e) { ev.target.disabled = false; T.toast(A.errore(e.message)); if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Rientra con il codice.'); } }
+          catch (e) { bottone.disabled = false; T.toast(A.errore(e.message)); if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Rientra con il codice.'); } }
         }
       }, 'Togli')));
   }
@@ -245,10 +246,11 @@ async function disegnaAvvisi(dove) {
       el('span', {}, el('small', {}, quandoBreve(a.quando)), a.testo),
       el('button', {
         onclick: async ev => {
-          if (!confirm('Tolgo questo avviso?\nSparisce dalla scheda Messaggi di tutti.')) return;
-          ev.target.disabled = true;
+          const bottone = ev.currentTarget;
+          if (!await T.chiedi({ titolo: '🗑 Tolgo questo avviso?', testo: 'Sparisce dalla scheda Messaggi di tutti.', citazione: a.testo, si: 'Togli' })) return;
+          bottone.disabled = true;
           try { await A.togliAvviso(sessione, a.id); T.toast('Avviso tolto'); disegnaAvvisi(dove); if (T.riceviAvvisi) T.riceviAvvisi(true); }
-          catch (e) { ev.target.disabled = false; T.toast(A.errore(e.message)); if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Rientra con il codice.'); } }
+          catch (e) { bottone.disabled = false; T.toast(A.errore(e.message)); if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Rientra con il codice.'); } }
         }
       }, 'Togli')));
   }
@@ -373,11 +375,11 @@ function revisione(st) {
     if (r.letto && !elenco.includes(r.letto)) sel.append(el('option', { value: 'letto:' + r.letto }, `Nuovo: ${r.letto}`));
     sel.append(el('option', { value: ALTRO }, 'Altro nome…'));
     const s = el('option', { value: SALTA }, 'Salta questa riga'); if (r.nome === SALTA) s.selected = true; sel.append(s);
-    sel.addEventListener('change', () => {
+    sel.addEventListener('change', async () => {
       let v = sel.value;
       if (v.startsWith('letto:')) v = v.slice(6);
       if (v === ALTRO) {
-        const n = (prompt('Scrivi il nome come sul foglio (es. ROSSI M.)', r.letto || '') || '').trim().toUpperCase();
+        const n = ((await T.chiedi({ titolo: '✏️ Altro nome', testo: 'Scrivi il nome come sul foglio (es. ROSSI M.)', campo: r.letto || '', si: 'Usa questo nome' })) || '').trim().toUpperCase();
         if (!n) { ridisegna(); return; }
         v = n;
       }
@@ -402,12 +404,12 @@ function revisione(st) {
 
   const vai = el('button', { class: 'btn btn-primary', disabled: senzaNome || doppi.length || !manda.length ? '' : null }, `📤 Manda a tutti (${manda.length})`);
   vai.addEventListener('click', async () => {
-    if (dubbiTot && !confirm(`Ci sono ancora ${dubbiTot} giorni da controllare: arriveranno vuoti. Mando lo stesso?`)) return;
+    if (dubbiTot && !await T.chiedi({ titolo: '⚠️ Mando lo stesso?', testo: `${dubbiTot === 1 ? 'C\'è ancora 1 giorno' : `Ci sono ancora ${dubbiTot} giorni`} da controllare: ${dubbiTot === 1 ? 'arriverà vuoto' : 'arriveranno vuoti'}.`, no: 'Controllo', si: 'Manda lo stesso' })) return;
     const dati = manda.map(r => ({ nome: r.nome, turni: turniDi(r).map(t => t === '?' ? '' : (t || '')) }));
     attesa(`Mando ${T.MONTHS[st.mese]} ${st.anno} a tutti…`);
     try {
       let esiste = null; try { esiste = await A.leggiMese(st.anno, st.mese); } catch (e) { /* lo scopro scrivendo */ }
-      if (esiste && !confirm(`${T.MONTHS[st.mese]} ${st.anno} era già stato mandato: lo sostituisco con questo?`)) { revisione(st); return; }
+      if (esiste && !await T.chiedi({ titolo: `📅 ${T.MONTHS[st.mese]} ${st.anno} c'è già`, testo: 'Questo mese era già stato mandato. Lo sostituisco con questo foglio?', no: 'Torna indietro', si: 'Sostituisci' })) { revisione(st); return; }
       await A.scriviMese(sessione, st.anno, st.mese, gm, dati);
       svegliaPostino();
       // la forma dei nomi, per riconoscerli da soli la prossima volta
