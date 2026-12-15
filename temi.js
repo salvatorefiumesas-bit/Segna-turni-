@@ -353,6 +353,8 @@
 
   function frame(ts) {
     raf = requestAnimationFrame(frame);
+    // finché c'è la schermata d'apertura non disegno: così la sua animazione resta fluida
+    if (document.getElementById('splash')) { ultimo = 0; return; }
     if (ultimo && ts - ultimo < 15) return; // al massimo ~60 immagini al secondo
     let dt = ultimo ? (ts - ultimo) / 1000 : .016;
     ultimo = ts;
