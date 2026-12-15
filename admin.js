@@ -12,10 +12,22 @@ const CICLO = ['M', 'N', 'F', 'R', 'FE', ''];
 const SALTA = '__salta', ALTRO = '__altro';
 
 const css = `
-.adm-velo{position:fixed;inset:0;background:rgba(10,12,24,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
-.adm{background:var(--surface);color:var(--text);width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow)}
-@media(min-width:600px){.adm-velo{align-items:center}.adm{border-radius:24px}}
-.adm h2{margin:0 0 4px;font-size:1.15rem}
+.adm-velo{position:fixed;inset:0;background:var(--bg);z-index:60;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.adm{color:var(--text);width:100%;max-width:560px;min-height:100%;margin:0 auto;padding:0 16px calc(32px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.adm-testa{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;margin:0 -16px 14px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:linear-gradient(135deg,var(--primary),var(--primary-2));color:#fff}
+.adm-testa button{border:0;background:rgba(255,255,255,.2);color:#fff;font:inherit;font-weight:800;font-size:.88rem;border-radius:999px;padding:8px 14px;cursor:pointer}
+.adm-testa span{font-weight:800;font-size:.92rem;margin-left:auto;opacity:.92}
+.adm h2{margin:0 0 4px;font-size:1.2rem}
+.adm .sezione{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:14px;margin-top:14px;box-shadow:var(--shadow)}
+.adm .sezione h3{margin:0 0 4px;font-size:1.02rem}
+.adm .sezione .sotto{margin-bottom:10px}
+.adm textarea{width:100%;min-height:100px;padding:12px 14px;font:inherit;font-size:1rem;color:var(--text);background:var(--soft);border:1px solid var(--border);border-radius:14px;outline:none;resize:vertical;box-sizing:border-box}
+.adm textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,70,229,.2)}
+.adm .conta{font-size:.72rem;color:var(--muted);text-align:right;margin:4px 2px 8px}
+.adm .avv-inv{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:14px;background:var(--soft);font-size:.86rem;margin-top:6px}
+.adm .avv-inv span{flex:1;min-width:0;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.adm .avv-inv small{color:var(--muted);display:block;margin-bottom:2px}
+.adm .avv-inv button{border:0;background:var(--f-bg);color:var(--f-fg);font:inherit;font-weight:700;font-size:.78rem;border-radius:10px;padding:7px 10px;cursor:pointer;flex:none}
 .adm .sotto{color:var(--muted);font-size:.85rem;margin:0 0 14px;line-height:1.4}
 .adm .passo{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 0 8px}
 .adm input[type=password],.adm input[type=text],.adm input[type=number]{width:100%;padding:13px 14px;font-size:1.05rem;font-weight:600;color:var(--text);background:var(--soft);border:1px solid var(--border);border-radius:14px;outline:none;box-sizing:border-box}
@@ -71,15 +83,22 @@ function el(tag, attr = {}, ...figli) {
 let sessione = null; // resta solo finché l'app è aperta: alla prossima apertura si rimette il codice
 let velo = null, box = null;
 function chiudi() { if (velo) { velo.remove(); velo = null; box = null; document.body.style.overflow = ''; } }
-function pulisci() { box.innerHTML = ''; box.scrollTop = 0; }
-function attesa(testo) { pulisci(); box.append(el('div', { class: 'attesa' }, el('div', { class: 'ruota' }), el('div', {}, testo))); }
+// pagina pulita con la barra in alto (indietro = null: nessun bottone, es. mentre lavora)
+function pulisci(indietro = chiudi) {
+  box.innerHTML = ''; velo.scrollTop = 0;
+  const barra = el('div', { class: 'adm-testa' });
+  if (indietro) barra.append(el('button', { onclick: indietro }, indietro === chiudi ? '‹ Torna all\'app' : '‹ Indietro'));
+  barra.append(el('span', {}, '🔐 Amministratore'));
+  box.append(barra);
+}
+function attesa(testo) { pulisci(null); box.append(el('div', { class: 'attesa' }, el('div', { class: 'ruota' }), el('div', {}, testo))); }
 const scriviAttesa = t => { const a = box && box.querySelector('.attesa div:last-child'); if (a) a.textContent = t; };
 
 export function apri() {
   if (!document.getElementById('adm-css')) document.head.append(el('style', { id: 'adm-css' }, css));
   chiudi();
   box = el('div', { class: 'adm', role: 'dialog', 'aria-modal': 'true' });
-  velo = el('div', { class: 'adm-velo', onclick: e => { if (e.target === velo) chiudi(); } }, box);
+  velo = el('div', { class: 'adm-velo' }, box);
   document.body.append(velo); document.body.style.overflow = 'hidden';
   if (sessione) menu(); else codice();
 }
@@ -100,7 +119,7 @@ function codice(msg) {
   vai.addEventListener('click', prova);
   box.append(
     el('h2', {}, '🔐 Area amministratore'),
-    el('p', { class: 'sotto' }, 'Scrivi il codice per caricare i turni per tutti i colleghi.'),
+    el('p', { class: 'sotto' }, 'Scrivi il codice per mandare turni e avvisi a tutti i colleghi.'),
     el('div', { class: 'campo' }, inp), err,
     el('div', { class: 'bottoni' }, el('button', { class: 'btn btn-ghost', onclick: chiudi }, 'Chiudi'), vai),
     el('button', { class: 'link', onclick: () => crea() }, 'È la prima volta? Crea il codice'));
@@ -108,7 +127,7 @@ function codice(msg) {
 }
 
 function crea() {
-  pulisci();
+  pulisci(() => codice());
   const a = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Nuovo codice (almeno 6 caratteri)' });
   const b = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Scrivilo di nuovo' });
   const err = el('div', { class: 'errore', hidden: '' });
@@ -129,25 +148,62 @@ function crea() {
   setTimeout(() => a.focus(), 50);
 }
 
-// ---------- menu dell'amministratore ----------
+// ---------- pagina dell'amministratore ----------
+const quandoBreve = iso => {
+  const q = new Date(iso);
+  return q.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }) + ' alle ' + q.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+};
 async function menu() {
   pulisci();
   const file = el('input', { type: 'file', accept: 'application/pdf,.pdf,image/*', hidden: '' });
   file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; if (f) carica(f); });
   const mesi = el('div', { class: 'mesi' }, el('div', { class: 'info' }, 'Controllo i mesi già mandati…'));
+
+  // avvisi
+  const testo = el('textarea', { maxlength: 1000, placeholder: 'Scrivi l\'avviso… (es. Domani riunione alle 8 in sede)', 'aria-label': 'Testo dell\'avviso' });
+  const conta = el('div', { class: 'conta' }, '0 / 1000');
+  testo.addEventListener('input', () => { conta.textContent = `${testo.value.length} / 1000`; });
+  const manda = el('button', { class: 'btn btn-primary pieno' }, '📢 Manda a tutti');
+  const inviati = el('div', {}, el('div', { class: 'info' }, 'Controllo gli avvisi già mandati…'));
+  manda.addEventListener('click', async () => {
+    const t = testo.value.trim();
+    if (!t) { testo.focus(); return; }
+    if (!confirm('Mando questo avviso a tutti i colleghi?\n\n' + t)) return;
+    manda.disabled = true; manda.textContent = 'Mando…';
+    try {
+      await A.mandaAvviso(sessione, t);
+      testo.value = ''; conta.textContent = '0 / 1000';
+      T.toast('✓ Avviso mandato a tutti');
+      disegnaAvvisi(inviati);
+      if (T.riceviAvvisi) T.riceviAvvisi(true);
+    } catch (e) {
+      T.toast('Non mandato: ' + A.errore(e.message));
+      if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Il tempo è scaduto: rientra con il codice.'); return; }
+    }
+    manda.disabled = false; manda.textContent = '📢 Manda a tutti';
+  });
+
   box.append(
-    el('h2', {}, '🔐 Area amministratore'),
+    el('h2', {}, 'Area amministratore'),
     el('p', { class: 'sotto' }, 'Quello che mandi da qui arriva da solo nell\'app di tutti i colleghi, appena la aprono con internet.'),
-    el('button', { class: 'voce-adm', onclick: () => file.click() },
-      el('span', { class: 'ico' }, '📤'), el('span', {}, el('b', {}, 'Carica il PDF per tutti'), el('small', {}, 'Leggo il foglio, controlli i nomi e lo mandi'))),
-    file,
-    el('div', { class: 'passo' }, 'Mesi già mandati'), mesi,
-    el('div', { class: 'passo' }, 'Codice'),
-    el('button', { class: 'voce-adm', onclick: () => cambia() },
-      el('span', { class: 'ico' }, '🔑'), el('span', {}, el('b', {}, 'Cambia il codice'), el('small', {}, 'Scegline uno nuovo'))),
-    el('div', { class: 'bottoni' },
-      el('button', { class: 'btn btn-ghost', onclick: () => { sessione = null; chiudi(); T.toast('Sei uscito dall\'area amministratore'); } }, 'Esci'),
-      el('button', { class: 'btn btn-primary', onclick: chiudi }, 'Chiudi')));
+    el('div', { class: 'sezione' },
+      el('h3', {}, '📢 Avviso a tutti'),
+      el('p', { class: 'sotto' }, 'Arriva nella scheda Messaggi dell\'app di ogni collega.'),
+      testo, conta, manda,
+      el('div', { class: 'passo' }, 'Avvisi mandati'), inviati),
+    el('div', { class: 'sezione' },
+      el('h3', {}, '📅 Turni per tutti'),
+      el('button', { class: 'voce-adm', onclick: () => file.click() },
+        el('span', { class: 'ico' }, '📤'), el('span', {}, el('b', {}, 'Carica il PDF per tutti'), el('small', {}, 'Leggo il foglio, controlli i nomi e lo mandi'))),
+      file,
+      el('div', { class: 'passo' }, 'Mesi già mandati'), mesi),
+    el('div', { class: 'sezione' },
+      el('h3', {}, '🔑 Codice'),
+      el('button', { class: 'voce-adm', onclick: () => cambia() },
+        el('span', { class: 'ico' }, '🔑'), el('span', {}, el('b', {}, 'Cambia il codice'), el('small', {}, 'Scegline uno nuovo'))),
+      el('button', { class: 'voce-adm', onclick: () => { sessione = null; chiudi(); T.toast('Sei uscito dall\'area amministratore'); } },
+        el('span', { class: 'ico' }, '🚪'), el('span', {}, el('b', {}, 'Esci'), el('small', {}, 'La prossima volta servirà di nuovo il codice')))));
+  disegnaAvvisi(inviati);
   // mesi intorno a oggi
   const oggi = new Date(), trovati = [];
   for (const d of [-1, 0, 1, 2]) {
@@ -173,8 +229,30 @@ async function menu() {
   }
 }
 
+// elenco degli avvisi già mandati, con "Togli"
+async function disegnaAvvisi(dove) {
+  let lista;
+  try { lista = await A.listaAvvisi(); }
+  catch (e) { dove.innerHTML = ''; dove.append(el('div', { class: 'info' }, 'Non riesco a vedere gli avvisi: serve internet.')); return; }
+  if (!dove.isConnected) return;
+  dove.innerHTML = '';
+  if (!lista.length) { dove.append(el('div', { class: 'info' }, 'Nessun avviso mandato.')); return; }
+  for (const a of lista) {
+    dove.append(el('div', { class: 'avv-inv' },
+      el('span', {}, el('small', {}, quandoBreve(a.quando)), a.testo),
+      el('button', {
+        onclick: async ev => {
+          if (!confirm('Tolgo questo avviso?\nSparisce dalla scheda Messaggi di tutti.')) return;
+          ev.target.disabled = true;
+          try { await A.togliAvviso(sessione, a.id); T.toast('Avviso tolto'); disegnaAvvisi(dove); if (T.riceviAvvisi) T.riceviAvvisi(true); }
+          catch (e) { ev.target.disabled = false; T.toast(A.errore(e.message)); if (e.stato === 401 || e.stato === 403) { sessione = null; codice('Rientra con il codice.'); } }
+        }
+      }, 'Togli')));
+  }
+}
+
 function cambia() {
-  pulisci();
+  pulisci(() => menu());
   const a = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Nuovo codice (almeno 6 caratteri)' });
   const b = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'Scrivilo di nuovo' });
   const err = el('div', { class: 'errore', hidden: '' });
@@ -208,7 +286,7 @@ async function carica(file) {
     if (!ris.righe.length) throw new Error('vuoto');
   } catch (e) {
     console.error(e);
-    pulisci();
+    pulisci(() => menu());
     box.append(el('h2', {}, 'Non riesco a leggere il foglio'),
       el('p', { class: 'sotto' }, 'Non ho trovato la tabella dei turni. Prova con il PDF originale dell\'azienda.'),
       el('button', { class: 'btn btn-primary pieno', onclick: () => menu() }, 'Indietro'));
@@ -257,13 +335,13 @@ async function carica(file) {
 const leggiFirme = () => { try { return JSON.parse(localStorage.getItem(FIRME)) || {}; } catch (e) { return {}; } };
 
 function revisione(st) {
-  pulisci();
+  pulisci(() => menu());
   const { righe, ris } = st;
   const giorniDi = (a, m) => new Date(a, m + 1, 0).getDate();
   const gm = giorniDi(st.anno, st.mese);
   const turniDi = r => Array.from({ length: gm }, (_, g) => g in r.correzioni ? r.correzioni[g] : (r.turni[g] ?? ''));
   const dubbiDi = r => turniDi(r).filter((t, g) => !(g in r.correzioni) && (t === '?' || r.dubbi[g])).length;
-  const ridisegna = () => { const y = box.scrollTop; revisione(st); box.scrollTop = y; };
+  const ridisegna = () => { const y = velo.scrollTop; revisione(st); velo.scrollTop = y; };
 
   box.append(el('h2', {}, '📤 Turni per tutti'),
     el('p', { class: 'sotto' }, `Ho trovato ${righe.length} righe e ${ris.giorni} giorni. Controlla mese e nomi, poi manda. Niente parte finché non premi "Manda a tutti".`));
@@ -338,7 +416,7 @@ function revisione(st) {
       console.error(e);
       if (e.stato === 401 || e.stato === 403 || /PERMISSION|TOKEN/.test(e.message)) { sessione = null; codice('Il tempo è scaduto: rientra con il codice e rimanda (dovrai ricaricare il PDF).'); return; }
       revisione(st);
-      box.prepend(el('div', { class: 'errore' }, 'Non mandato: ' + A.errore(e.message)));
+      box.querySelector('.adm-testa').after(el('div', { class: 'errore' }, 'Non mandato: ' + A.errore(e.message)));
     }
   });
   box.append(el('div', { class: 'bottoni' }, el('button', { class: 'btn btn-ghost', onclick: () => menu() }, 'Annulla'), vai));
@@ -357,7 +435,7 @@ function meseRiga(st, r, gm, turni) {
         ev.stopPropagation();
         const att = t === '?' ? '' : t;
         r.correzioni[g] = CICLO[(CICLO.indexOf(att) + 1) % CICLO.length];
-        const y = box.scrollTop; revisione(st); box.scrollTop = y;
+        const y = velo.scrollTop; revisione(st); velo.scrollTop = y;
       }
     }, el('div', { class: 'd' }, String(g + 1)), el('div', { class: 'c' }, t || '·')));
   });

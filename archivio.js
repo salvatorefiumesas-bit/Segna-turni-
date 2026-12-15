@@ -104,5 +104,24 @@
     await chiama(`${DB}/fogli/${idMese(anno, mese0)}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + s.token } });
   }
 
-  window.Archivio = { leggiMese, scriviMese, cancellaMese, entra, creaCodice, cambiaCodice, errore, idMese };
+  // ---------- avvisi (scheda Messaggi) ----------
+  const daAvviso = d => ({ id: d.name.split('/').pop(), testo: (d.fields.testo || {}).stringValue || '', quando: (d.fields.quando || {}).timestampValue || '' });
+  // gli ultimi 30, dal più nuovo
+  async function listaAvvisi() {
+    const r = await chiama(`${DB}/avvisi?orderBy=quando%20desc&pageSize=30`, { cache: 'no-store' });
+    return (r.documents || []).map(daAvviso);
+  }
+  async function mandaAvviso(s, testo) {
+    s = await valida(s);
+    const corpo = { fields: { testo: { stringValue: testo }, quando: { timestampValue: new Date().toISOString() } } };
+    return daAvviso(await chiama(`${DB}/avvisi`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + s.token }, body: JSON.stringify(corpo)
+    }));
+  }
+  async function togliAvviso(s, id) {
+    s = await valida(s);
+    await chiama(`${DB}/avvisi/${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + s.token } });
+  }
+
+  window.Archivio = { leggiMese, scriviMese, cancellaMese, entra, creaCodice, cambiaCodice, errore, idMese, listaAvvisi, mandaAvviso, togliAvviso };
 })();
